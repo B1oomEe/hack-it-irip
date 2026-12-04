@@ -1,2 +1,4 @@
-# hack-it-irip
-Hack-IT, Telegram-бот и мини-приложение для хакатонных команд. Конкурсная версия для Кубка ИРИП.
+# hack-it
+Платформа хакатонной команды: Telegram-бот + Mini App
+
+Развёртывание на VPS: [deploy/README.md](deploy/README.md).

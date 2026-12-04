@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>hack-it: постер 3D</title>
+    <link rel="icon" href="data:," />
+    <!-- Только для dev-сервера: scripts/render_posters.py снимает отсюда постеры в public/3d/. В сборку не входит. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+      }
+      #stage {
+        display: block;
+        width: 360px;
+        height: 360px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" width="720" height="720"></canvas>
+    <script type="module" src="/src/poster.ts"></script>
+  </body>
+</html>

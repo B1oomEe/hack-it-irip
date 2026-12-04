@@ -1,0 +1,154 @@
+# Запуск из корня репозитория:
+#   docker compose -f deploy/docker-compose.yml --env-file .env up -d --build
+name: hackit
+
+# ротация логов docker: не больше 3 файлов по 10 МБ на сервис
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app: &app
+  image: hackit:latest
+  logging: *logging
+  env_file: ../.env
+  environment: &app-env
+    # перекрывает значения из .env: внутри сети compose БД — хост postgres
+    DATABASE_URL: postgresql+asyncpg://hackit:${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}@postgres:5432/hackit
+  volumes:
+    # сертификат НУЦ Минцифры для GigaChat: GIGACHAT_CA_BUNDLE=/certs/<файл>
+    - ${CERTS_DIR:-/srv/hack-it/certs}:/certs:ro
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: hackit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}
+      POSTGRES_DB: hackit
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # порт наружу не публикуется
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hackit -d hackit"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 512M}
+
+  migrate:
+    <<: *app
+    # образ собирается один раз здесь; web/worker/miniapp используют его же (hackit:latest)
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  web:
+    <<: *app
+    command: ["python", "-m", "hackit.web_main"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    init: true
+    environment:
+      <<: *app-env
+      WEB_HOST: 0.0.0.0
+      WEB_PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      # любой HTTP-ответ (401 на /api/me без авторизации) = процесс жив
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import urllib.request, urllib.error
+          try: urllib.request.urlopen('http://127.0.0.1:8080/api/me', timeout=4)
+          except urllib.error.HTTPError: pass
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 30s
+    shm_size: 256m
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "hackit.worker_main"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    init: true
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      # heartbeat-файла в коде нет: проверяем только, что процесс жив
+      # (pgrep в slim-образе нет, поэтому читаем /proc)
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import glob, os, sys
+          needle = b"hackit.worker_" + b"main"
+          me = str(os.getpid())
+          for f in glob.glob("/proc/[0-9]*/cmdline"):
+              if f.split("/")[2] == me:
+                  continue
+              try:
+                  if needle in open(f, "rb").read():
+                      sys.exit(0)
+              except OSError:
+                  pass
+          sys.exit(1)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    shm_size: 256m
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+
+  # одноразово: копирует статику мини-аппа на хост (для Caddy), см. deploy/README.md
+  miniapp:
+    <<: *app
+    profiles: ["miniapp"]
+    restart: "no"
+    command: ["sh", "-c", "rm -rf /out/* && cp -a /app/miniapp/. /out/"]
+    volumes:
+      - ${MINIAPP_DIR:-/srv/hack-it/miniapp}:/out
+
+  # SOCKS5-прокси для Telegram API, если хостер режет api.telegram.org:
+  # xray-клиент к вашему VLESS-серверу. Включается профилем --profile xray,
+  # в .env — TELEGRAM_PROXY_URL=socks5://xray:1080. Конфиг генерируется из ссылки vless://
+  # скриптом deploy/xray/vless_to_xray.py (см. deploy/README.md).
+  xray:
+    profiles: ["xray"]
+    image: ghcr.io/xtls/xray-core@sha256:ceabeac03a89d991d2a247361825c1d1d2e9c91cd5dc010f298c7dc0c2f325c9
+    command: ["run", "-c", "/etc/xray/config.json"]
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - ${XRAY_CONFIG:-/srv/hack-it/xray/config.json}:/etc/xray/config.json:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 128M}
+
+volumes:
+  pgdata:

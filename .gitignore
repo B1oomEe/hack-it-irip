@@ -1,0 +1,17 @@
+.env
+.venv
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.superpowers/
+.claude/
+node_modules
+dist
+superpowers/
+.env.*
+!.env.example
+deploy/SERVER.md
+*.pem
+*.key
+*.dump

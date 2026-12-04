@@ -1,0 +1,25 @@
+# Блок для СУЩЕСТВУЮЩЕГО Caddy хоста (Caddy в состав compose не входит).
+# Замените hackit.example.com на свой поддомен.
+hackit.example.com {
+	encode zstd gzip
+
+	# API мини-аппа и вебхук Telegram -> web на 127.0.0.1:8080
+	# (если Caddy в контейнере: см. deploy/README.md, раздел про адрес upstream)
+	@backend path /api/* /tg/webhook/*
+	handle @backend {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	# остальное — статика мини-аппа (SPA)
+	handle {
+		root * /srv/hack-it/miniapp
+		# файлы сборки Vite с хешем в имени — кешировать надолго
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		# index.html (и SPA-маршруты, которые отдают его) — всегда перепроверять,
+		# иначе после обновления Telegram покажет старую сборку
+		@html not path /assets/*
+		header @html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -1,0 +1,48 @@
+{
+  "hackathony_rus_listing.html": {
+    "url": "https://www.xn--80aa3anexr8c.xn--p1acf/",
+    "title": "Хакатоны рус",
+    "dates": [],
+    "registration_url": null,
+    "og_image": "https://static.tildacdn.com/tild3939-3435-4662-a334-363638393031/__.png",
+    "script_rendered": true
+  },
+  "hackathony_rus_gorkycode.html": {
+    "url": "https://www.xn--80aa3anexr8c.xn--p1acf/tpost/egbejr4eb1-gorkycode-2026",
+    "title": "GORKYCODE",
+    "dates": [
+      "31 октября"
+    ],
+    "registration_url": "https://hackrus.ru/136601",
+    "og_image": "https://static.tildacdn.com/tild6632-3036-4834-a463-333365373539/GORKYCODE_2026.jpg",
+    "script_rendered": false
+  },
+  "hackathony_rus_kod_goroda.html": {
+    "url": "https://www.xn--80aa3anexr8c.xn--p1acf/tpost/6x3jo8me01-kod-goroda",
+    "title": "Код города",
+    "dates": [
+      "26 ноября"
+    ],
+    "registration_url": "https://hackrus.ru/136201",
+    "og_image": "https://static.tildacdn.com/tild6339-3634-4132-b637-333762636162/_.jpg",
+    "script_rendered": false
+  },
+  "changellenge_innopolis_ai.html": {
+    "url": "https://changellenge.com/event/olimpiada-innopolisa-po-ii-t1/",
+    "title": "Олимпиада Иннополиса по ИИ",
+    "dates": [
+      "1 ноября 2026"
+    ],
+    "registration_url": "https://dovuz.innopolis.university/innopolis-open/ai",
+    "og_image": "https://changellenge.com/upload/iblock/11b/aiu8o3sokbfw3kkwdxse5flh6fl0rdmi.png",
+    "script_rendered": false
+  },
+  "codenrock_hackchange.html": {
+    "url": "https://codenrock.com/contests/hackchange-2026",
+    "title": "Hack&Change 2026",
+    "dates": [],
+    "registration_url": null,
+    "og_image": "https://codenrock-platform-mirror-82aaec41.s3.cloud.ru/contests/6a19410b-2361-4d96-9762-530d8b3323bb/1791898931915-r85i6y-hack_change_1x1.jpg",
+    "script_rendered": true
+  }
+}

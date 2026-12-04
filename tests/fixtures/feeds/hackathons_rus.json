@@ -1,0 +1,51 @@
+{
+  "posts": [
+    {
+      "uid": "demo-0",
+      "parts": "Регистрация открыта,online,DS/ML/AI",
+      "date": "2026-11-08 23:00",
+      "url": "https://events.example.org/demo-0",
+      "title": "Changellenge &gt;&gt; Hack&amp;Change 2026",
+      "descr": "Учебный анонс."
+    },
+    {
+      "uid": "demo-1",
+      "parts": "offline,Москва,Регистрация открыта",
+      "date": "2026-11-19 23:00",
+      "url": "https://events.example.org/demo-1",
+      "title": "Демо 1",
+      "descr": "Учебный анонс."
+    },
+    {
+      "uid": "demo-2",
+      "parts": "Регистрация открыта,online,offline,CTF,Екатеринбург",
+      "date": "2026-12-03 23:00",
+      "url": "https://events.example.org/demo-2",
+      "title": "Демо 2",
+      "descr": "Учебный анонс."
+    },
+    {
+      "uid": "demo-3",
+      "parts": "Регистрация открыта,online,offline,DS/ML/AI,Москва",
+      "date": "2027-11-15 23:00",
+      "url": "https://events.example.org/demo-3",
+      "title": "Демо 3",
+      "descr": "Учебный анонс."
+    },
+    {
+      "uid": "demo-4",
+      "parts": "Регистрация открыта,online,CTF",
+      "date": "2028-10-19 20:18",
+      "url": "https://events.example.org/demo-4",
+      "title": "Демо 4",
+      "descr": "Учебный анонс."
+    },
+    {
+      "uid": "demo-5",
+      "title": "Демо 5",
+      "url": "https://events.example.org/demo-5",
+      "date": "",
+      "descr": "Учебный анонс."
+    }
+  ]
+}

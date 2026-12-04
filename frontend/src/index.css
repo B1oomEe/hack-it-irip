@@ -1,0 +1,299 @@
+/* Hallmark · theme: custom · idea: "время до дедлайна как предмет в руке" · vibe: "tech premium, стекло и хром, жирно" · shape: app screen · paper: light+dark · accent: chromatic-red 33 · faces: Onest · v2.0.0 */
+/* critique: одна полоса на экран, красный только для дедлайна и действия, объём только там, где он что-то значит; выбор не красный; группы вместо карточек на строку; тёмная схема — контур вместо тени; отсчёт на светлой полосе тёмной схемы — свой красный (band-accent, ≥ 3:1); sloplint (статика и рендер 12 экранов, Task 40): 0 FAIL в коде; на рендере остаются 40 «край поля < 3:1» — поля по спеке §1.11 (заливка, без контрастной рамки), и 73 на /admin — ложное срабатывание на sr-only столбик таймлайна; REFLEX 7b/22 — белая поверхность из спеки §1.2 */
+@import "tailwindcss";
+
+/* static: токены светлой схемы попадают в :root и дают утилиты bg-bg, text-ink, … Тёмная схема переопределяет их ниже. */
+@theme static {
+  /* белые группы различимы на фоне без тени */
+  --color-bg: oklch(96.4% 0.004 262);
+  --color-surface: oklch(100% 0 0);
+  /* фон шторки; группы внутри — surface */
+  --color-sheet: var(--color-bg);
+  --color-ink: oklch(16% 0.012 262);
+  --color-ink-2: oklch(34% 0.012 262);
+  --color-muted: oklch(52% 0.012 262);
+  --color-rule: oklch(90% 0.004 262);
+  /* контур поверхности 1px вместо тени (в тёмной тень не работает) */
+  --color-edge: oklch(16% 0.012 262 / 0.06);
+  /* дорожка сегмента, вторичная кнопка, поле поиска; нажатая строка списка */
+  --color-fill: oklch(16% 0.012 262 / 0.06);
+  --color-fill-press: oklch(16% 0.012 262 / 0.1);
+  /* ползунок сегмента, ручка переключателя */
+  --color-thumb: oklch(100% 0 0);
+  --color-band: oklch(16% 0.012 262);
+  --color-band-ink: oklch(97% 0.003 260);
+  --color-band-muted: oklch(70% 0.01 262);
+  --color-band-line: oklch(100% 0 0 / 0.1);
+  /* красные цифры отсчёта на полосе: в светлой полоса тёмная — тот же accent */
+  --color-band-accent: var(--color-accent);
+  /* Главная кнопка: заливка и текст на ней; текст одинаковый в обеих схемах, белый ≥ 4.5:1. */
+  --color-action: oklch(57% 0.2 33);
+  --color-action-ink: oklch(99% 0.005 33);
+  /* accent — крупные красные цифры дедлайна и точки сроков; accent-ink — только текст на accent
+     (полоса «Сделано» под свайпом). Красный текст ≤ 17px — accent-text (≥ 4.5:1), подложка
+     чипа дедлайна и строки ошибки — accent-soft. Выбранное состояние красным не бывает. */
+  --color-accent: oklch(64% 0.215 33);
+  --color-accent-ink: oklch(99% 0.005 33);
+  --color-accent-text: oklch(52% 0.19 33);
+  --color-accent-soft: oklch(64% 0.215 33 / 0.12);
+  --color-ink-fill: oklch(22% 0.012 262);
+  --color-contact: oklch(10% 0.01 262 / 0.55);
+  /* затемнение под шторкой: тёмное в обеих схемах (в тёмной ink светлый — им не затемнить) */
+  --color-scrim: oklch(16% 0.012 262);
+  /* ИИ при импорте по ссылке (метка «✦ ИИ», шаги, подсветка поля): фиолетовый — красный
+     в продукте только для дедлайна и действия. ai на ai-soft ≥ 4.5:1 в обеих схемах. */
+  --color-ai: oklch(48% 0.18 285);
+  --color-ai-soft: oklch(95% 0.03 285);
+  /* Цвета команд в календаре (team.color = 0…7): плашки, полоски, обводка. Без красных оттенков —
+     красный только для дедлайна и действия. Текст team-N-ink на team-N ≥ 5.4:1 в обеих схемах,
+     сам цвет на surface ≥ 5.5:1 (обводка «рассматриваем» видна). Классы не собирать строкой:
+     только style={{ background: 'var(--color-team-N)' }}. */
+  --color-team-0: oklch(50% 0.15 265);
+  --color-team-0-ink: oklch(99% 0.003 260);
+  --color-team-1: oklch(50% 0.085 195);
+  --color-team-1-ink: oklch(99% 0.003 260);
+  --color-team-2: oklch(50% 0.12 152);
+  --color-team-2-ink: oklch(99% 0.003 260);
+  --color-team-3: oklch(52% 0.1 80);
+  --color-team-3-ink: oklch(99% 0.003 260);
+  --color-team-4: oklch(50% 0.17 298);
+  --color-team-4-ink: oklch(99% 0.003 260);
+  --color-team-5: oklch(50% 0.1 235);
+  --color-team-5-ink: oklch(99% 0.003 260);
+  --color-team-6: oklch(50% 0.11 125);
+  --color-team-6-ink: oklch(99% 0.003 260);
+  --color-team-7: oklch(50% 0.16 325);
+  --color-team-7-ink: oklch(99% 0.003 260);
+  /* объём — только карточки Пула и полоса «Дел»; в тёмной схеме — контур edge */
+  --shadow-lift: 0 1px 0 oklch(100% 0 0 / 0.9) inset, 0 18px 30px -22px oklch(20% 0.02 262 / 0.35),
+    0 2px 4px -2px oklch(20% 0.02 262 / 0.12);
+  /* ползунок сегмента и ручка переключателя: мягкая тень; в тёмной без тени */
+  --shadow-thumb: 0 1px 3px oklch(20% 0.02 262 / 0.18);
+
+  --font-sans: "Onest Variable", system-ui, sans-serif;
+  --radius-card: 22px;
+  --radius-inner: 12px;
+  /* кнопки lg, поля, триггеры пикеров */
+  --radius-control: 14px;
+  --radius-pill: 999px;
+  /* Шкала типографики: в разметке экранов только эти ступени (text-display … text-footnote),
+     без text-[Npx] и text-xl font-extrabold. Трекинг ступеней текста — 0, чтобы не наследовать
+     отрицательный трекинг заголовка. */
+  --text-display: 34px;
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.04em;
+  --text-display--font-weight: 800;
+  --text-title-1: 28px;
+  --text-title-1--line-height: 1.15;
+  --text-title-1--letter-spacing: -0.035em;
+  --text-title-1--font-weight: 800;
+  --text-title-2: 22px;
+  --text-title-2--line-height: 1.2;
+  --text-title-2--letter-spacing: -0.03em;
+  --text-title-2--font-weight: 800;
+  --text-title-3: 20px;
+  --text-title-3--line-height: 1.25;
+  --text-title-3--letter-spacing: -0.02em;
+  --text-title-3--font-weight: 700;
+  --text-headline: 17px;
+  --text-headline--line-height: 1.3;
+  --text-headline--letter-spacing: -0.01em;
+  --text-headline--font-weight: 600;
+  --text-body: 16px;
+  --text-body--line-height: 1.5;
+  --text-body--letter-spacing: 0em;
+  --text-body--font-weight: 400;
+  --text-subhead: 15px;
+  --text-subhead--line-height: 1.35;
+  --text-subhead--letter-spacing: 0em;
+  --text-subhead--font-weight: 400;
+  --text-footnote: 13px;
+  --text-footnote--line-height: 1.35;
+  --text-footnote--letter-spacing: 0em;
+  --text-footnote--font-weight: 500;
+
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+
+  /* Въезды на CSS, а не на motion: видимость не зависит от того, догрузились ли его фичи.
+     Только transform/opacity; fill backwards — до старта уже в начальном кадре, после — свой вид. */
+  --animate-rise-in: rise-in 360ms cubic-bezier(0.22, 1.2, 0.36, 1) backwards;
+  --animate-fade-in: fade-in var(--dur-micro) ease-out backwards;
+  --animate-slide-next: slide-next 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  --animate-slide-prev: slide-prev 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  /* импорт: заполненное поле «щёлкает», заглушка мерцает, курсор печати мигает */
+  --animate-pop: pop 350ms cubic-bezier(0.22, 1.3, 0.36, 1) backwards;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  --animate-caret: caret 700ms step-end infinite;
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-next {
+    from {
+      opacity: 0;
+      transform: translateX(48px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0.4;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-prev {
+    from {
+      opacity: 0;
+      transform: translateX(-48px);
+    }
+  }
+}
+
+:root[data-scheme="dark"] {
+  --color-bg: oklch(12% 0.008 262);
+  --color-surface: oklch(20.5% 0.01 262);
+  --color-sheet: oklch(16% 0.009 262);
+  --color-ink: oklch(96% 0.004 262);
+  --color-ink-2: oklch(84% 0.006 262);
+  --color-muted: oklch(66% 0.01 262);
+  --color-rule: oklch(30% 0.01 262);
+  --color-edge: oklch(100% 0 0 / 0.07);
+  --color-fill: oklch(96% 0.004 262 / 0.09);
+  --color-fill-press: oklch(96% 0.004 262 / 0.14);
+  --color-thumb: oklch(34% 0.01 262);
+  --color-band: oklch(95% 0.004 262);
+  --color-band-ink: oklch(15% 0.012 262);
+  --color-band-muted: oklch(44% 0.012 262);
+  --color-band-line: oklch(15% 0.012 262 / 0.12);
+  /* полоса светлая: accent (68% L) даёт на ней 2,7:1 — берём красный текста светлой схемы */
+  --color-band-accent: oklch(52% 0.19 33);
+  --color-action: oklch(58% 0.19 33);
+  --color-action-ink: oklch(99% 0.005 33);
+  --color-accent: oklch(68% 0.2 34);
+  --color-accent-ink: oklch(14% 0.02 30);
+  --color-accent-text: oklch(74% 0.15 35);
+  --color-accent-soft: oklch(68% 0.2 34 / 0.18);
+  --color-ink-fill: oklch(32% 0.012 262);
+  --color-contact: oklch(10% 0.01 262 / 0.45);
+  --color-scrim: oklch(4% 0.005 262);
+  --color-ai: oklch(78% 0.12 285);
+  --color-ai-soft: oklch(28% 0.06 285);
+  --color-team-0: oklch(75% 0.12 265);
+  --color-team-0-ink: oklch(15% 0.012 262);
+  --color-team-1: oklch(75% 0.1 195);
+  --color-team-1-ink: oklch(15% 0.012 262);
+  --color-team-2: oklch(75% 0.13 152);
+  --color-team-2-ink: oklch(15% 0.012 262);
+  --color-team-3: oklch(78% 0.12 80);
+  --color-team-3-ink: oklch(15% 0.012 262);
+  --color-team-4: oklch(75% 0.13 298);
+  --color-team-4-ink: oklch(15% 0.012 262);
+  --color-team-5: oklch(75% 0.1 235);
+  --color-team-5-ink: oklch(15% 0.012 262);
+  --color-team-6: oklch(78% 0.13 125);
+  --color-team-6-ink: oklch(15% 0.012 262);
+  --color-team-7: oklch(75% 0.13 325);
+  --color-team-7-ink: oklch(15% 0.012 262);
+  /* в тёмной тень не читается — контур поверхности */
+  --shadow-lift: 0 0 0 1px var(--color-edge);
+  --shadow-thumb: none;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: 400 16px/1.5 var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root {
+  color-scheme: light;
+  scrollbar-color: var(--color-rule) transparent;
+  /* Fullscreen в Telegram (lib/viewport): системная зона + кнопки Telegram поверх контента; иначе 0. */
+  --app-top: calc(var(--tg-viewport-safe-area-inset-top, 0px) + var(--tg-viewport-content-safe-area-inset-top, 0px));
+  /* Низ: home-индикатор (браузер или Telegram). Через неё — таббар, футер шторки, тост, закреплённая кнопка. */
+  --app-bottom: max(env(safe-area-inset-bottom), var(--tg-viewport-safe-area-inset-bottom, 0px));
+}
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+/* Поле без рамки в строке группы формы (DraftForm): кольцо — у всей строки и внутрь, как у
+   строк-пикеров; у самого поля без отступов оно липло бы к тексту. */
+[data-inset-row] :is(input, textarea):focus-visible {
+  outline: none;
+}
+[data-inset-row]:has(:is(input, textarea):focus-visible) {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+
+[data-num] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Мягкая контактная тень под 3D-объектом: CSS, не тень в сцене */
+.contact-shadow {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 3%;
+  height: 12%;
+  background: radial-gradient(closest-side, var(--color-contact), transparent);
+  pointer-events: none;
+}
+
+/* Импорт по ссылке: заглушка поля и курсор печати. Без движения — ровная заглушка, без курсора. */
+.import-skel {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--color-rule);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .import-skel {
+    background: linear-gradient(90deg, var(--color-rule) 0%, var(--color-ai-soft) 40%, var(--color-rule) 80%);
+    background-size: 300% 100%;
+    animation: var(--animate-shimmer);
+  }
+  .type-caret::after {
+    content: "▍";
+    color: var(--color-ai);
+    animation: var(--animate-caret);
+  }
+}

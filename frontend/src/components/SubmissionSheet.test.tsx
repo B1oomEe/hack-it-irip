@@ -215,7 +215,7 @@ test('conflict_preserves_draft_without_replaying_it_and_lost_rights_disable_writ
   expect(save()).toBeDisabled()
   expect(input).toHaveValue(a)
   current = { ...full, can_manage: false, can_confirm: false, assignees: [], read_only_reason: 'Только чтение',
-    items: [{ ...full.items[0], can_edit_link: false }, slides] }
+    items: [{ ...full.items[0], can_edit_link: false }, full.items[1]] }
   fireEvent(document, new Event('visibilitychange'))
   await screen.findByText('Только чтение')
   expect(save()).toBeDisabled()
@@ -231,4 +231,77 @@ test('manual_refresh_removes_confirmation_and_shows_vacant_assignment_despite_tw
   await screen.findByText('Назначьте ответственного')
   expect(screen.getByText('Готово 2 из 2')).toBeInTheDocument()
   expect(confirm()).toBeDisabled()
+})
+
+test('saving_my_own_link_cannot_acknowledge_a_changed_link_in_another_row', async () => {
+  let current = { ...full, revision: 4, items: [full.items[0], { ...slides, url: a }] }
+  server.use(http.put(`${root}/items/30/link`, () => HttpResponse.json(full)))
+  await open(() => current)
+  await screen.findByText('Готово 2 из 2')
+  current = full
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить' }))
+  await screen.findByText(changed)
+  await userEvent.click(screen.getByRole('button', { name: 'Заменить ссылку: Прототип' }))
+  await userEvent.click(save())
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ссылка' })).toBeNull())
+  expect(confirm()).toBeDisabled()
+  expect(screen.getByText(changed)).toBeInTheDocument()
+})
+
+test('failed_background_refresh_can_be_retried_without_dismissing_dirty_form', async () => {
+  await open(() => missing)
+  await userEvent.click(await screen.findByRole('button', { name: 'Добавить ссылку: Прототип' }))
+  const form = within(screen.getByRole('dialog', { name: 'Ссылка' }))
+  const input = form.getByRole('textbox')
+  await userEvent.type(input, demo)
+  server.use(http.get(root, () => HttpResponse.error(), { once: true }))
+  fireEvent(document, new Event('visibilitychange'))
+  const retry = await form.findByRole('button', { name: 'Повторить обновление' })
+  expect(save()).toBeDisabled()
+  await userEvent.click(retry)
+  await waitFor(() => expect(save()).toBeEnabled())
+  expect(input).toHaveValue(demo)
+})
+
+test('late_write_response_cannot_restore_captain_controls_after_role_change', async () => {
+  let current = missing
+  let release!: () => void
+  const delayed = new Promise<void>((resolve) => { release = resolve })
+  server.use(http.put(`${root}/items/30/link`, async () => {
+    await delayed
+    return HttpResponse.json(full)
+  }))
+  await open(() => current)
+  await userEvent.click(await screen.findByRole('button', { name: 'Добавить ссылку: Прототип' }))
+  await userEvent.type(screen.getByRole('textbox', { name: 'Ссылка' }), demo)
+  await userEvent.click(save())
+  // Сервер сохранил ссылку и передал капитанство, GET уже увидел это, а старый PUT ещё в пути.
+  current = { ...full, can_manage: false, can_confirm: false, assignees: [] }
+  fireEvent(document, new Event('visibilitychange'))
+  await screen.findByText('Готово 2 из 2')
+  expect(screen.queryByRole('button', { name: 'Добавить материал' })).toBeNull()
+  release()
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ссылка' })).toBeNull())
+  expect(screen.queryByRole('button', { name: 'Добавить материал' })).toBeNull()
+})
+
+test('unavailable_new_assignee_refreshes_options_without_losing_title', async () => {
+  let current = empty
+  server.use(http.post(`${root}/items`, () => {
+    // Удаление человека без назначений не меняет ревизию комплекта.
+    current = { ...empty, assignees: [captain] }
+    return HttpResponse.json({ detail: 'Выберите действующего участника из состава команды' }, { status: 422 })
+  }))
+  await open(() => current)
+  await userEvent.click(await screen.findByRole('button', { name: 'Добавить материал' }))
+  await userEvent.type(screen.getByLabelText('Название'), 'Видео')
+  await pick('Пётр')
+  await userEvent.click(save())
+  const who = screen.getByRole('button', { name: 'Ответственный' })
+  await waitFor(() => expect(who).toBeInvalid())
+  expect(save()).toBeDisabled()
+  expect(screen.getByLabelText('Название')).toHaveValue('Видео')
+  await userEvent.click(who)
+  expect(screen.queryByRole('radio', { name: 'Пётр' })).toBeNull()
+  expect(screen.getByRole('radio', { name: 'Иван' })).toBeInTheDocument()
 })

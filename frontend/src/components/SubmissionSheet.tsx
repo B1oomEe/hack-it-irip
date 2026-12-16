@@ -18,13 +18,14 @@ const CHANGED = 'Комплект изменился. Проверьте ссы�
 
 export default function SubmissionSheet({ caseTitle, onClose, ...scope }: Props) {
   const { data, error, refetch, isFetching, isFetchedAfterMount } = useSubmission(scope)
+  const refresh = () => void refetch()
   const denied = error instanceof ApiError && [401, 403, 404].includes(error.status)
   return (
     <Sheet label={TITLE} onClose={onClose}>
-      <Header title={caseTitle} pending={isFetching} refresh={() => void refetch()} />
+      <Header title={caseTitle} pending={isFetching} refresh={refresh} />
       <InlineError error={error} />
       {data && isFetchedAfterMount && !denied
-        ? <Materials scope={scope} view={data} busy={isFetching || !!error} />
+        ? <Materials scope={scope} view={data} busy={isFetching || !!error} retry={error ? refresh : undefined} />
         : !error && <ListSkeleton rows={3} />}
     </Sheet>
   )
@@ -81,9 +82,9 @@ function Material({ item, manage, edit }: { item: Item; manage: boolean; edit: (
   )
 }
 
-type Content = { scope: Scope; view: Submission; busy: boolean }
+type Content = { scope: Scope; view: Submission; busy: boolean; retry?: () => void }
 
-function Materials({ scope, view, busy }: Content) {
+function Materials({ scope, view, busy, retry }: Content) {
   const [edit, setEdit] = useState<Edit | null>(null)
   // Только собственная сохранённая правка или явный перезапуск проверки меняет просмотренную версию.
   const [review, setReview] = useState(view.revision)
@@ -132,7 +133,11 @@ function Materials({ scope, view, busy }: Content) {
         </SheetFooter>
       )}
       {edit && (
-        <Editor scope={scope} view={view} busy={blocked} edit={edit} onSaved={setReview} onClose={() => setEdit(null)} />
+        <Editor
+          scope={scope} view={view} busy={blocked} retry={retry} edit={edit}
+          onSaved={(from, to) => setReview((seen) => seen === from ? to : seen)}
+          onClose={() => setEdit(null)}
+        />
       )}
     </div>
   )
@@ -144,8 +149,8 @@ function CloseOnSave() {
   return null
 }
 
-function Editor({ scope, view, busy, edit, onSaved, onClose }: Content & {
-  edit: Edit; onSaved: (revision: number) => void; onClose: () => void
+function Editor({ scope, view, busy, retry, edit, onSaved, onClose }: Content & {
+  edit: Edit; onSaved: (from: number, to: number) => void; onClose: () => void
 }) {
   const id = useId()
   const item = edit.kind === 'add' ? null : edit.item
@@ -160,11 +165,12 @@ function Editor({ scope, view, busy, edit, onSaved, onClose }: Content & {
   const current = view.items.find((i) => i.id === item?.id)
   const permitted = link ? current?.can_edit_link : view.can_manage
   const stale = revision !== view.revision
-  const disabled = busy || stale || !permitted || write.isPending || write.isSuccess ||
-    (!link && !view.assignees.some((p) => p.id === assignee))
+  const available = view.assignees.some((p) => p.id === assignee)
+  const disabled = busy || stale || !permitted || write.isPending || write.isSuccess || (!link && !available)
+  const assigneeError = !link && assignee !== null && !available ? 'Выберите участника из текущего состава' : undefined
   const invalid = write.error instanceof ApiError && write.error.kind === 'invalid'
-  const fieldError = invalid && edit.kind !== 'assign' ? humanError(write.error) : undefined
-  const options = { onSuccess: (saved: Submission) => onSaved(saved.revision) }
+  const fieldError = invalid && !assigneeError && edit.kind !== 'assign' ? humanError(write.error) : undefined
+  const options = { onSuccess: (saved: Submission) => onSaved(revision, saved.revision) }
   function submit() {
     if (disabled) return
     if (edit.kind === 'link') write.mutate({ kind: 'link', id: edit.item.id, body: { revision, url: text } }, options)
@@ -197,7 +203,7 @@ function Editor({ scope, view, busy, edit, onSaved, onClose }: Content & {
           )}
           {!link && (
             <SelectField
-              label="Ответственный" value={assignee}
+              label="Ответственный" value={assignee} error={assigneeError}
               options={view.assignees.map((p) => ({ value: p.id, label: p.display_name }))}
               onChange={(v) => { setAssignee(v); if (write.isError) write.reset() }}
             />
@@ -211,7 +217,13 @@ function Editor({ scope, view, busy, edit, onSaved, onClose }: Content & {
           <Button variant="secondary" onClick={() => { setRevision(view.revision); write.reset() }}>Продолжить правку</Button>
         </div>
       )}
-      <SheetFooter error={fieldError || stale || !permitted ? null : write.error}>
+      {retry && (
+        <div className="text-subhead">
+          <p>Не удалось обновить материалы. Ваши правки остались в форме.</p>
+          <Button variant="secondary" onClick={retry}>Повторить обновление</Button>
+        </div>
+      )}
+      <SheetFooter error={fieldError || assigneeError || stale || !permitted ? null : write.error}>
         <Button block size="lg" form={id} type="submit" disabled={disabled} pending={write.isPending}>Сохранить</Button>
       </SheetFooter>
       {write.isSuccess && <CloseOnSave />}

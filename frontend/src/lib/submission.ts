@@ -61,14 +61,22 @@ export function useChangeSubmission(scope: Scope) {
   const queryKey = key(scope)
   return useMutation({
     mutationFn: (change: Change) => write(scope, change),
-    onSuccess: async (view) => {
-      await client.cancelQueries({ queryKey })
-      client.setQueryData<Submission>(queryKey, (prev) => latest(prev, view))
-    },
-    onError: async (error) => {
-      if (error instanceof ApiError && [403, 404, 409].includes(error.status)) {
+    onMutate: () => client.getQueryData<Submission>(queryKey),
+    onSuccess: async (view, _change, before) => {
+      const current = client.getQueryState<Submission>(queryKey)
+      if (!current) return
+      // В пути мог обновиться состав или капитан без изменения revision. Если чтение
+      // пересеклось с записью, заново получаем права вместо возврата старых кнопок.
+      if (current.status !== 'success' || current.fetchStatus !== 'idle' || current.data !== before) {
         await client.invalidateQueries({ queryKey })
+        return
       }
+      client.setQueryData(queryKey, latest(current.data, view))
+    },
+    onError: async (error, change) => {
+      if (!(error instanceof ApiError)) return
+      const checkRoster = error.status === 422 && (change.kind === 'assign' || change.kind === 'add')
+      if (checkRoster || [403, 404, 409].includes(error.status)) await client.invalidateQueries({ queryKey })
     },
   })
 }

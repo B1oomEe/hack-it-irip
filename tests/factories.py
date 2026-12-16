@@ -186,3 +186,19 @@ async def join_team(s, captain, team, user, now, *, miniapp_url=None) -> TeamInv
     inv = await teams.invite(s, actor(captain), team.id, user.id)
     await teams.answer_invitation(s, actor(user), inv.id, True, now=now, miniapp_url=miniapp_url)
     return inv
+
+
+async def make_submission_case(s):
+    """Два участника и два выбранных кейса без материалов."""
+    from hackit.domain.participation import set_cases
+
+    captain = await make_user(s, display_name="Вера")
+    member = await make_user(s, display_name="Максим")
+    team = await make_team(s, captain, [member])
+    hack = await make_pool_hack(
+        s, stages=[{"title": "Финал"}], cases=[{"title": "А"}, {"title": "Б"}]
+    )
+    part = await make_participation(s, team, hack, PartStatus.participating, [captain, member])
+    a, b = await s.scalars(select(Case.id).where(Case.hackathon_id == hack.id).order_by(Case.sort))
+    await set_cases(s, actor(captain), part.id, [a, b])
+    return captain, member, part, a, b

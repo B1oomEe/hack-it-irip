@@ -50,7 +50,7 @@ from hackit.db.models import (
     TeamEvent,
     User,
 )
-from hackit.domain import participation, registration, teams
+from hackit.domain import participation, registration, submissions, teams
 from hackit.domain.errors import Conflict, Forbidden, Invalid, NotFound
 from hackit.domain.registration import Deadline
 from hackit.domain.types import (
@@ -365,6 +365,8 @@ async def submit(
             raise Conflict(f"Этот хакатон уже есть в архиве: /hackathons/{h.id}")
         if h.status != HackStatus.rejected:
             raise Conflict("Этот хакатон уже предложен или есть в пуле")
+        removed = set(await s.scalars(select(Case.id).where(Case.hackathon_id == h.id)))
+        await submissions.protect_cases(s, removed)
         for model in (BaseEvent, Stage, Case, HackLink):
             await s.execute(delete(model).where(model.hackathon_id == h.id))
         h.status = HackStatus.review
@@ -736,6 +738,8 @@ async def update(
     stage_by_id = _own(stages, [sd.id for sd in draft.stages], "этап")
     event_by_id = _own(events, [e.id for sd in draft.stages for e in sd.events], "ивент")
     case_by_id = _own(cases, [cd.id for cd in draft.cases], "кейс")
+    kept_cases = {cd.id for cd in draft.cases if cd.id is not None}
+    await submissions.protect_cases(s, {c.id for c in cases} - kept_cases)
     _check_drafts(draft)  # проверяем даты до любых изменений
     _apply_fields(h, draft)
     # Явно: правка только этапов/ивентов/кейсов тоже меняет updated_at — по нему
@@ -761,7 +765,6 @@ async def update(
         else:
             for k, v in fields.items():
                 setattr(case_by_id[cd.id], k, v)
-    kept_cases = {cd.id for cd in draft.cases if cd.id is not None}
     for c in cases:
         if c.id not in kept_cases:
             await s.delete(c)

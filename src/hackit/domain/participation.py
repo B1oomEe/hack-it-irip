@@ -52,7 +52,7 @@ from hackit.db.models import (
     TeamMember,
     User,
 )
-from hackit.domain import registration
+from hackit.domain import registration, submissions
 from hackit.domain.errors import Conflict, Forbidden, Invalid, NotFound
 from hackit.domain.types import (
     UNSET,
@@ -175,9 +175,11 @@ async def _part(s: AsyncSession, part_id: int) -> Participation:
     return part
 
 
-async def _managed_part(s: AsyncSession, actor: Actor, part_id: int):
+async def _managed_part(s: AsyncSession, actor: Actor, part_id: int, *, lock: bool = False):
     part = await _part(s, part_id)
-    team = await _team(s, part.team_id)
+    team = await _team(s, part.team_id, lock=lock)
+    if lock:
+        await s.refresh(part)
     _can_manage(actor, team)
     return part, team
 
@@ -673,7 +675,7 @@ async def set_status(
     (по этапу и sort) personal-ивента с action_url, иначе hack.registration_url or None>)`.
     Порядок входа в `participating`: статус → flush → `ensure_registration_tasks` →
     `sync_states` → анонс (у дела регистрации сразу есть галочки, анонс видит его ссылку)."""
-    part, team = await _managed_part(s, actor, part_id)
+    part, team = await _managed_part(s, actor, part_id, lock=True)
     if status == PartStatus.finished or status not in _TRANSITIONS.get(part.status, ()):
         raise Invalid(f"Переход {part.status} → {status} невозможен")
     part.status = status
@@ -699,7 +701,7 @@ async def set_roster(
     В `participating` синхронизирует ActionState (убранным — удалить незакрытые); дела
     новичка ('ask' / 'add') об убранных отменяются до синхронизации."""
     now = now or clock.now()
-    part, team = await _managed_part(s, actor, part_id)
+    part, team = await _managed_part(s, actor, part_id, lock=True)
     ids = set(user_ids)
     members = set(await s.scalars(select(TeamMember.user_id).where(TeamMember.team_id == team.id)))
     if not ids <= members:
@@ -709,6 +711,7 @@ async def set_roster(
     )
     removed = current - ids
     if removed:
+        await submissions.release_assignees(s, [part.id], removed)
         await s.execute(
             delete(RosterEntry).where(
                 RosterEntry.participation_id == part.id, RosterEntry.user_id.in_(removed)
@@ -727,18 +730,27 @@ async def set_roster(
 
 async def set_cases(s: AsyncSession, actor: Actor, part_id: int, case_ids: list[int]) -> None:
     """Выбранные кейсы = ровно эти; кейсы должны быть этого хака (иначе Invalid)."""
-    part, _ = await _managed_part(s, actor, part_id)
+    part, _ = await _managed_part(s, actor, part_id, lock=True)
     ids = set(case_ids)
     if ids:
         found = set(
             await s.scalars(
-                select(Case.id).where(Case.hackathon_id == part.hackathon_id, Case.id.in_(ids))
+                select(Case.id)
+                .where(Case.hackathon_id == part.hackathon_id, Case.id.in_(ids))
+                .order_by(Case.id)
+                .with_for_update(read=True, key_share=True)
             )
         )
         if found != ids:
             raise Invalid("Кейс не относится к этому хакатону")
-    await s.execute(delete(ParticipationCase).where(ParticipationCase.participation_id == part.id))
-    s.add_all(ParticipationCase(participation_id=part.id, case_id=c) for c in ids)
+    belongs = ParticipationCase.participation_id == part.id
+    current = set(await s.scalars(select(ParticipationCase.case_id).where(belongs)))
+    if removed := current - ids:
+        await submissions.deselect(s, part.id, removed)
+        await s.execute(
+            delete(ParticipationCase).where(belongs, ParticipationCase.case_id.in_(removed))
+        )
+    s.add_all(ParticipationCase(participation_id=part.id, case_id=c) for c in ids - current)
     await s.flush()
 
 
@@ -869,7 +881,7 @@ async def finish(
     `is_post_results=False` получают `cancelled_at=now`.
     place in (1, 2, 3) и привязан чат → outbox в чат: dedup_key `prize:{part.id}`,
     payload = `prize_post(team.name, hack.title, place)`."""
-    part, team = await _managed_part(s, actor, part_id)
+    part, team = await _managed_part(s, actor, part_id, lock=True)
     if part.status != PartStatus.participating:
         raise Invalid("Завершить можно только участие в статусе «участвуем»")
     if (place is None) == (stage_id is None):

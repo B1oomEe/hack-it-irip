@@ -10,8 +10,8 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from hackit.db.models import InviteLink, User
-from hackit.domain import teams
+from hackit.db.models import InviteLink, Participation, Team, TeamMember, User
+from hackit.domain import submissions, teams
 from hackit.domain.errors import Forbidden, Invalid
 from hackit.domain.types import Actor
 
@@ -131,8 +131,17 @@ async def deactivate(
     if user is not None and superadmin_tg_id is not None and user.tg_id == superadmin_tg_id:
         raise Invalid("Суперадмина деактивировать нельзя")
     if user is not None:
+        # Тот же порядок, что у материалов: сначала команды, затем пользователь.
+        await s.execute(
+            select(Team.id)
+            .join(TeamMember)
+            .where(TeamMember.user_id == user_id)
+            .order_by(Team.id)
+            .with_for_update(of=Team)
+        )
         user.is_active = False
         await s.flush()
+        await submissions.release_assignees(s, select(Participation.id), [user_id])
 
 
 async def list_users(s: AsyncSession, actor: Actor) -> list[User]:

@@ -246,6 +246,30 @@ class ParticipationCase(Base):
     case_id: Mapped[int] = mapped_column(fk("case.id", cascade=True), primary_key=True)
 
 
+class Submission(Base):
+    __tablename__ = "submission"
+    __table_args__ = (UniqueConstraint("participation_id", "case_id", name="uq_submission_case"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    participation_id: Mapped[int] = mapped_column(fk("participation.id", cascade=True))
+    case_id: Mapped[int] = mapped_column(fk("case.id"))
+    revision: Mapped[int] = mapped_column(default=0, server_default="0")
+    confirmed_at: Mapped[datetime | None] = mapped_column(TS)
+    confirmed_by: Mapped[int | None] = mapped_column(fk("user.id"))
+
+
+class SubmissionItem(Base):
+    __tablename__ = "submission_item"
+    __table_args__ = (UniqueConstraint("submission_id", "title_key", name="uq_submission_title"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    submission_id: Mapped[int] = mapped_column(fk("submission.id", cascade=True))
+    title: Mapped[str] = mapped_column(String(120))
+    title_key: Mapped[str] = mapped_column(Text)
+    assignee_id: Mapped[int | None] = mapped_column(fk("user.id"))
+    url: Mapped[str | None] = mapped_column(Text)
+
+
 class TeamEvent(Base):
     __tablename__ = "team_event"
     __table_args__ = (

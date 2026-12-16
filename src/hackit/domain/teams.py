@@ -27,7 +27,7 @@ from hackit.db.models import (
     TeamMember,
     User,
 )
-from hackit.domain import participation
+from hackit.domain import participation, submissions
 from hackit.domain.errors import Conflict, Forbidden, Invalid, NotFound
 from hackit.domain.types import (
     Actor,
@@ -43,8 +43,8 @@ from hackit.domain.types import (
 from hackit.notify import messages, outbox
 
 
-async def _team(s: AsyncSession, team_id: int) -> Team:
-    team = await s.get(Team, team_id)
+async def _team(s: AsyncSession, team_id: int, *, lock: bool = False) -> Team:
+    team = await s.get(Team, team_id, with_for_update=lock, populate_existing=lock)
     if team is None:
         raise NotFound("Команда не найдена")
     return team
@@ -83,6 +83,9 @@ def _user_out(u: User) -> UserOut:
 
 async def _drop_member(s: AsyncSession, team: Team, user_id: int) -> None:
     """Убирает человека из команды и из незавершённых участий (см. докстринг модуля)."""
+    await submissions.release_assignees(
+        s, select(Participation.id).where(Participation.team_id == team.id), [user_id]
+    )
     open_parts = select(Participation.id).where(
         Participation.team_id == team.id, Participation.status != PartStatus.finished
     )
@@ -317,7 +320,7 @@ async def answer_invitation(
 
 async def leave(s: AsyncSession, actor: Actor, team_id: int) -> None:
     """Выйти самому. Капитану — Conflict, пока не передал капитанство. Не член → NotFound."""
-    team = await _team(s, team_id)
+    team = await _team(s, team_id, lock=True)
     if not await _is_member(s, team_id, actor.user_id):
         raise NotFound("Вы не состоите в команде")
     if team.captain_id == actor.user_id:
@@ -330,7 +333,7 @@ async def remove_member(s: AsyncSession, actor: Actor, team_id: int, user_id: in
     Если `user_id == actor.user_id` — то же, что leave."""
     if user_id == actor.user_id:
         return await leave(s, actor, team_id)
-    team = await _team(s, team_id)
+    team = await _team(s, team_id, lock=True)
     if not _can_manage(actor, team):
         raise Forbidden("Удалять участников может только капитан")
     if not await _is_member(s, team_id, user_id):
@@ -342,7 +345,7 @@ async def remove_member(s: AsyncSession, actor: Actor, team_id: int, user_id: in
 
 async def transfer_captain(s: AsyncSession, actor: Actor, team_id: int, user_id: int) -> None:
     """Капитан или суперадмин. Новый капитан должен быть членом команды → Invalid."""
-    team = await _team(s, team_id)
+    team = await _team(s, team_id, lock=True)
     if not _can_manage(actor, team):
         raise Forbidden("Передать капитанство может только капитан")
     if not await _is_member(s, team_id, user_id):

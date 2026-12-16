@@ -262,6 +262,32 @@ class UserRef(BaseModel):
     username: str | None
 
 
+class SubmissionPerson(BaseModel):
+    id: int
+    display_name: str
+
+
+class SubmissionItemView(BaseModel):
+    id: int
+    title: str
+    assignee: SubmissionPerson | None
+    url: str | None
+    can_edit_link: bool
+
+
+class SubmissionView(BaseModel):
+    revision: int
+    items: list[SubmissionItemView]
+    total: int
+    ready_count: int
+    confirmed_at: datetime | None
+    confirmed_by: int | None
+    can_manage: bool
+    can_confirm: bool
+    assignees: list[SubmissionPerson]
+    read_only_reason: str | None
+
+
 class RosterItem(BaseModel):
     user: UserRef
     has_started_bot: bool  # у человека есть tg_id (нажал /start)

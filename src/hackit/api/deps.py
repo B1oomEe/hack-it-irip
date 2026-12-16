@@ -86,7 +86,7 @@ def _log_unauthorized(request: Request, reason: str, init_data: str, now: dateti
 
 
 async def get_actor(request: Request, s: SessionDep, settings: SettingsDep, now: NowDep) -> Actor:
-    """`Authorization: tma <initData>` → Actor. Нет/невалидно → 401; не в вайтлисте → 403."""
+    """`Authorization: tma <initData>` → Actor. Нет/невалидно → 401; доступ закрыт → 403."""
     scheme, _, init_data = request.headers.get("Authorization", "").partition(" ")
     if scheme.lower() != "tma" or not init_data:
         # healthcheck контейнера ходит сюда без заголовка и без браузера — это не клиент
@@ -98,7 +98,15 @@ async def get_actor(request: Request, s: SessionDep, settings: SettingsDep, now:
     except InvalidInitData as e:
         _log_unauthorized(request, str(e), init_data, now)
         raise HTTPException(401, "Неверные данные авторизации Telegram") from e
-    actor = await people.actor_for(s, tg.id, settings.superadmin_tg_id)
+    actor = await people.miniapp_actor(
+        s,
+        tg_id=tg.id,
+        username=tg.username,
+        first_name=tg.first_name,
+        superadmin_tg_id=settings.superadmin_tg_id,
+        now=now,
+        open_registration=settings.open_registration,
+    )
     if actor is None:
         raise HTTPException(403, "Вас нет в списке участников")
     return actor

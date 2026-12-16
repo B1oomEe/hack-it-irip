@@ -27,6 +27,7 @@ def build_router() -> Router:
             token=command.args or None,
             superadmin_tg_id=settings.superadmin_tg_id,
             now=clock.now(),
+            open_registration=settings.open_registration,
         )
         if user is None:
             await message.answer("Доступ закрыт")

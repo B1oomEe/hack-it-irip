@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     database_url: str
     superadmin_tg_id: int = Field(gt=0)
     bot_username: str  # без «@» (снимается); для ссылок t.me/<bot>?start=<token>
+    open_registration: bool = False  # без приглашения, но с обязательным входом через Telegram
     ai_provider: Literal["gigachat", "proxyapi"] = "gigachat"
     gigachat_credentials: str = ""
     gigachat_scope: str = "GIGACHAT_API_PERS"

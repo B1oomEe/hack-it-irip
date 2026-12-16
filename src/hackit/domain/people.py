@@ -7,7 +7,7 @@ Username хранится в нижнем регистре и без «@»; вс
 import secrets
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hackit.db.models import InviteLink, Participation, Team, TeamMember, User
@@ -34,6 +34,7 @@ async def start(
     token: str | None,
     superadmin_tg_id: int,
     now: datetime,
+    open_registration: bool = False,
 ) -> User | None:
     """/start. Порядок проверки:
 
@@ -44,11 +45,15 @@ async def start(
     3. `token` — существующий, неиспользованный (`used_by IS NULL`) и не истёкший
        (`expires_at > now`) InviteLink → создать пользователя (username нормализован),
        отметить ссылку `used_by`/`used_at=now`;
-    4. `tg_id == superadmin_tg_id` → создать пользователя;
+    4. суперадмин или открытая регистрация → создать пользователя;
     5. иначе None (ничего не создаётся).
 
     В случаях 1–4 `display_name = first_name`. Пишет flush.
     """
+    if open_registration:
+        # /start и первые запросы Mini App могут прийти одновременно. Блокируем
+        # только регистрацию одного Telegram ID, а не все запросы пользователя.
+        await s.execute(select(func.pg_advisory_xact_lock(tg_id)))
     existing = await s.scalar(select(User).where(User.tg_id == tg_id))
     if existing is not None:
         if not existing.is_active:
@@ -61,22 +66,23 @@ async def start(
 
     uname = normalize_username(username) if username else None
     if uname:
-        pending = await s.scalar(
-            select(User).where(
-                User.username == uname, User.tg_id.is_(None), User.is_active.is_(True)
-            )
-        )
-        if pending is not None:
+        pending = await s.scalar(select(User).where(User.username == uname).with_for_update())
+        if pending is not None and pending.tg_id is None and pending.is_active:
             pending.tg_id = tg_id
             pending.display_name = first_name
             await s.flush()
             # R42: приглашения, созданные до /start, доходят сейчас
             await teams.deliver_pending_invitations(s, pending, now)
             return pending
+        if pending is not None:
+            # Логин мог сменить владельца. Другой Telegram ID не даёт прав на старый профиль.
+            if pending.tg_id is None and tg_id != superadmin_tg_id:
+                return None
+            uname = None
 
-    link = await s.get(InviteLink, token) if token else None
+    link = await s.get(InviteLink, token, with_for_update=True) if token else None
     valid_link = link is not None and link.used_by is None and link.expires_at > now
-    if valid_link or tg_id == superadmin_tg_id:
+    if valid_link or tg_id == superadmin_tg_id or open_registration:
         user = User(tg_id=tg_id, username=uname, display_name=first_name)
         s.add(user)
         await s.flush()
@@ -86,6 +92,35 @@ async def start(
             await s.flush()
         return user
     return None
+
+
+async def miniapp_actor(
+    s: AsyncSession,
+    *,
+    tg_id: int,
+    username: str | None,
+    first_name: str,
+    superadmin_tg_id: int,
+    now: datetime,
+    open_registration: bool,
+) -> Actor | None:
+    """Вход по проверенным данным Telegram, в том числе без предварительного /start."""
+    actor = await actor_for(s, tg_id, superadmin_tg_id)
+    if actor is not None or not open_registration:
+        return actor
+    user = await start(
+        s,
+        tg_id=tg_id,
+        username=username,
+        first_name=first_name,
+        token=None,
+        superadmin_tg_id=superadmin_tg_id,
+        now=now,
+        open_registration=True,
+    )
+    if user is None:
+        return None
+    return Actor(user_id=user.id, is_superadmin=tg_id == superadmin_tg_id)
 
 
 async def add_to_whitelist(s: AsyncSession, actor: Actor, username: str) -> User:

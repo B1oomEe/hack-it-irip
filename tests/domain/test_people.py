@@ -164,3 +164,52 @@ async def test_inactive_superadmin_is_reactivated(session):
     await session.flush()
     again = await _start(session, SA_TG, username="boss", first_name="Рома")
     assert again is not None and again.id == sa.id and again.is_active
+
+
+async def test_open_registration_does_not_inherit_another_telegram_account(session):
+    admin = await _sa(session)
+    other = await people.start(
+        session,
+        tg_id=555,
+        username=admin.username,
+        first_name="Тёзка",
+        token=None,
+        superadmin_tg_id=SA_TG,
+        now=NOW,
+        open_registration=True,
+    )
+    assert other is not None and other.id != admin.id and other.username is None
+    assert await people.actor_for(session, 555, SA_TG) == Actor(other.id, False)
+    assert await people.actor_for(session, SA_TG, SA_TG) == Actor(admin.id, True)
+
+
+async def test_concurrent_open_registration_creates_one_profile(engine):
+    import asyncio
+
+    from sqlalchemy import delete
+
+    from hackit.db.base import make_sessionmaker
+
+    sm = make_sessionmaker(engine)
+    tg_id = 8_100_000_005
+
+    async def join():
+        async with sm.begin() as s:
+            u = await people.start(
+                s,
+                tg_id=tg_id,
+                username=None,
+                first_name="Гость",
+                token=None,
+                superadmin_tg_id=SA_TG,
+                now=NOW,
+                open_registration=True,
+            )
+            return u.id
+
+    try:
+        left, right = await asyncio.gather(join(), join())
+        assert left == right
+    finally:
+        async with sm.begin() as s:
+            await s.execute(delete(User).where(User.tg_id == tg_id))

@@ -114,3 +114,33 @@ async def test_healthcheck_without_header_not_logged(client, caplog):
         r = await client.get("/api/me", headers={"User-Agent": "Python-urllib/3.13"})
     assert r.status_code == 401
     assert "hackit.api.deps" not in caplog.text and "401" not in caplog.text
+
+
+async def test_open_miniapp_first_login_is_private_and_idempotent(client, session, settings):
+    from tests.factories import make_team
+
+    settings.open_registration = True
+    captain = await make_user(session)
+    await make_team(session, captain)
+    headers = tma_headers(5_000_002, first_name="Гость", username=None)
+    first = await client.get("/api/me", headers=headers)
+    assert first.status_code == 200
+    me = first.json()
+    assert me["user"]["display_name"] == "Гость"
+    assert not me["is_superadmin"] and not me["teams"]
+    assert (await client.get("/api/me", headers=headers)).json() == me
+    assert (await client.get("/api/teams", headers=headers)).json() == []
+    assert (await client.post("/api/admin/invite-links", headers=headers)).status_code == 403
+
+
+async def test_open_miniapp_still_checks_signature_and_block(client, session, settings):
+    settings.open_registration = True
+    blocked = await make_user(session, is_active=False)
+    headers = tma_headers(blocked.tg_id)
+    assert (await client.get("/api/me", headers=headers)).status_code == 403
+    assert not blocked.is_active
+    forged = tma_headers(5_000_003)
+    forged["Authorization"] += "0"
+    assert (await client.get("/api/me", headers=forged)).status_code == 401
+    assert (await client.get("/api/me")).status_code == 401
+    assert await people.actor_for(session, 5_000_003, settings.superadmin_tg_id) is None

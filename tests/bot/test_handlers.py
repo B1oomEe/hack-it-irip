@@ -618,3 +618,22 @@ async def test_start_bind_by_superadmin_binds(feed, tg_session, session):
     await session.refresh(team)
     assert team.chat_id == -200
     assert tg_session.texts == [f"Чат привязан к команде «{team.name}»"]
+
+
+async def test_open_registration_start_without_invite(feed, settings, tg_session, session):
+    from hackit.domain import people
+
+    settings.open_registration = True
+    await feed.message(5_000_001, "/start")
+    (sent,) = tg_session.named("SendMessage")
+    assert sent.reply_markup.inline_keyboard[0][0].web_app.url == settings.public_base_url
+    actor = await people.actor_for(session, 5_000_001, settings.superadmin_tg_id)
+    assert actor and not actor.is_superadmin
+
+
+async def test_open_registration_cannot_restore_blocked_user(feed, settings, tg_session, session):
+    settings.open_registration = True
+    u = await make_user(session, is_active=False)
+    await feed.message(u.tg_id, "/start")
+    assert tg_session.texts == ["Доступ закрыт"]
+    assert not u.is_active

@@ -281,3 +281,22 @@ class AddUserIn(BaseModel):
 
 class InviteLinkOut(BaseModel):
     url: str
+
+
+# --- материалы к сдаче ---
+
+
+class SubmissionRevisionIn(BaseModel, extra="forbid"):
+    revision: int = Field(strict=True, ge=0)
+
+
+class SubmissionAssigneeIn(SubmissionRevisionIn):
+    assignee_id: int = Field(strict=True, gt=0)
+
+
+class SubmissionItemIn(SubmissionAssigneeIn):
+    title: str
+
+
+class SubmissionLinkIn(SubmissionRevisionIn):
+    url: str

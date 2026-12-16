@@ -8,7 +8,18 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hackit.ai.provider import AIError
-from hackit.api.routes import admin, me, notes, participations, pool, posts, review, showcase, teams
+from hackit.api.routes import (
+    admin,
+    me,
+    notes,
+    participations,
+    pool,
+    posts,
+    review,
+    showcase,
+    submissions,
+    teams,
+)
 from hackit.config import Settings
 from hackit.db.base import make_engine, make_sessionmaker
 from hackit.domain.errors import Conflict, DomainError, Forbidden, Invalid, NotFound
@@ -53,7 +64,18 @@ def create_app(
     app.add_exception_handler(DomainError, _domain_error_handler)
     app.add_exception_handler(ExtractError, _extract_error_handler)
     app.add_exception_handler(AIError, _ai_error_handler)
-    for module in (me, pool, review, teams, participations, notes, posts, showcase, admin):
+    for module in (
+        me,
+        pool,
+        review,
+        teams,
+        participations,
+        submissions,
+        notes,
+        posts,
+        showcase,
+        admin,
+    ):
         app.include_router(module.router, prefix="/api")
     return app
 

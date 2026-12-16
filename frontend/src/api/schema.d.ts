@@ -371,6 +371,91 @@ export interface paths {
         patch: operations["updateParticipation"];
         trace?: never;
     };
+    "/api/participations/{part_id}/cases/{case_id}/submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Submission */
+        get: operations["getSubmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participations/{part_id}/cases/{case_id}/submission/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirmSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participations/{part_id}/cases/{case_id}/submission/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Item */
+        post: operations["addSubmissionItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participations/{part_id}/cases/{case_id}/submission/items/{item_id}/assignee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reassign */
+        put: operations["reassignSubmissionItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participations/{part_id}/cases/{case_id}/submission/items/{item_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Link */
+        put: operations["setSubmissionLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/participations/{part_id}/events": {
         parameters: {
             query?: never;
@@ -1670,6 +1755,76 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** SubmissionAssigneeIn */
+        SubmissionAssigneeIn: {
+            /** Assignee Id */
+            assignee_id: number;
+            /** Revision */
+            revision: number;
+        };
+        /** SubmissionItemIn */
+        SubmissionItemIn: {
+            /** Assignee Id */
+            assignee_id: number;
+            /** Revision */
+            revision: number;
+            /** Title */
+            title: string;
+        };
+        /** SubmissionItemView */
+        SubmissionItemView: {
+            assignee: components["schemas"]["SubmissionPerson"] | null;
+            /** Can Edit Link */
+            can_edit_link: boolean;
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string | null;
+        };
+        /** SubmissionLinkIn */
+        SubmissionLinkIn: {
+            /** Revision */
+            revision: number;
+            /** Url */
+            url: string;
+        };
+        /** SubmissionPerson */
+        SubmissionPerson: {
+            /** Display Name */
+            display_name: string;
+            /** Id */
+            id: number;
+        };
+        /** SubmissionRevisionIn */
+        SubmissionRevisionIn: {
+            /** Revision */
+            revision: number;
+        };
+        /** SubmissionView */
+        SubmissionView: {
+            /** Assignees */
+            assignees: components["schemas"]["SubmissionPerson"][];
+            /** Can Confirm */
+            can_confirm: boolean;
+            /** Can Manage */
+            can_manage: boolean;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Confirmed By */
+            confirmed_by: number | null;
+            /** Items */
+            items: components["schemas"]["SubmissionItemView"][];
+            /** Read Only Reason */
+            read_only_reason: string | null;
+            /** Ready Count */
+            ready_count: number;
+            /** Revision */
+            revision: number;
+            /** Total */
+            total: number;
+        };
         /** SubmitIn */
         SubmitIn: {
             draft: components["schemas"]["HackathonDraft"];
@@ -2645,6 +2800,184 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParticipationView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part_id: number;
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part_id: number;
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmissionRevisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addSubmissionItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part_id: number;
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmissionItemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reassignSubmissionItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part_id: number;
+                case_id: number;
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmissionAssigneeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setSubmissionLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part_id: number;
+                case_id: number;
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmissionLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionView"];
                 };
             };
             /** @description Validation Error */

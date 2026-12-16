@@ -1,3 +1,4 @@
+import { isDemo } from '../demo/session'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { humanError, unwrap } from '../lib/api'
@@ -7,9 +8,9 @@ import { useToast } from './feedback'
 import { DateTimeSheet } from './pickers'
 
 const TITLE = 'Предложить другую дату'
-const NOTE = 'Капитан получит предложение в боте. Если примет — срок поменяется у всей команды.'
-const SEND = 'Отправить капитану'
-const SENT = 'Предложение отправлено капитану'
+const NOTE = isDemo ? 'Предложение сохранится в учебной команде. Доставка в бот отключена.' : 'Капитан получит предложение в боте. Если примет — срок поменяется у всей команды.'
+const SEND = isDemo ? 'Сохранить предложение' : 'Отправить капитану'
+const SENT = isDemo ? 'Предложение сохранено в демо' : 'Предложение отправлено капитану'
 const now = (due: string) => `Сейчас: до ${formatMsk(due)}`
 
 type ProposeEvent = { id: number; due_at?: string | null }

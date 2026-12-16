@@ -1,4 +1,4 @@
-import { backButton, closingBehavior, isTMA, miniApp, openTelegramLink } from '@telegram-apps/sdk-react'
+import { sdk } from './sdk'
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getScheme, onSchemeChange } from '../theme'
@@ -37,11 +37,12 @@ export function currentHeader(): Header {
 
 /** Красит шапку, фон и нижнюю панель Telegram. Вне Telegram — no-op. */
 export function applyChrome(): void {
+  if (!sdk) return
   const s = getScheme()
   try {
-    miniApp.setHeaderColor.ifAvailable(TG_HEX[s][currentHeader()])
-    miniApp.setBackgroundColor.ifAvailable(TG_HEX[s].bg)
-    miniApp.setBottomBarColor.ifAvailable(TG_HEX[s].bg)
+    sdk.miniApp.setHeaderColor.ifAvailable(TG_HEX[s][currentHeader()])
+    sdk.miniApp.setBackgroundColor.ifAvailable(TG_HEX[s].bg)
+    sdk.miniApp.setBottomBarColor.ifAvailable(TG_HEX[s].bg)
   } catch (e) {
     console.warn('Цвета Telegram недоступны', e)
   }
@@ -108,13 +109,14 @@ export function useBackButton(parentTo: string | null, onBack?: () => void, shee
   const navigate = useNavigate()
   const { key } = useLocation()
   useEffect(() => {
+    if (!sdk) return
     try {
       if (parentTo === null) {
-        backButton.hide.ifAvailable()
+        sdk.backButton.hide.ifAvailable()
         return
       }
-      backButton.show.ifAvailable()
-      const off = backButton.onClick.ifAvailable(() => {
+      sdk.backButton.show.ifAvailable()
+      const off = sdk.backButton.onClick.ifAvailable(() => {
         if (sheetsOpen() > 0 && (sheet === undefined || !isTopSheet(sheet))) return
         if (onBack) onBack()
         else {
@@ -136,7 +138,7 @@ export function useBackButton(parentTo: string | null, onBack?: () => void, shee
         queueMicrotask(() => {
           if (shownBy > 0) return
           try {
-            backButton.hide.ifAvailable()
+            sdk.backButton.hide.ifAvailable()
           } catch {
             /* вне Telegram */
           }
@@ -153,10 +155,11 @@ export function useBackButton(parentTo: string | null, onBack?: () => void, shee
  * решение ждёт отправки. Компонент монтируется при первой надобности. Вне Telegram — no-op.
  */
 export function setClosingConfirmation(on: boolean): void {
+  if (!sdk) return
   try {
-    if (!closingBehavior.isMounted()) closingBehavior.mount.ifAvailable()
-    if (on) closingBehavior.enableConfirmation.ifAvailable()
-    else closingBehavior.disableConfirmation.ifAvailable()
+    if (!sdk.closingBehavior.isMounted()) sdk.closingBehavior.mount.ifAvailable()
+    if (on) sdk.closingBehavior.enableConfirmation.ifAvailable()
+    else sdk.closingBehavior.disableConfirmation.ifAvailable()
   } catch {
     /* вне Telegram или SDK не инициализирован */
   }
@@ -165,7 +168,7 @@ export function setClosingConfirmation(on: boolean): void {
 /** Открыт ли мини-апп внутри Telegram. Без мемо: окружение в тестах меняется между вызовами. */
 export function isInTelegram(): boolean {
   try {
-    return isTMA()
+    return sdk?.isTMA() ?? false
   } catch {
     return false
   }
@@ -173,8 +176,9 @@ export function isInTelegram(): boolean {
 
 /** Закрыть мини-апп (экран «Сессия устарела»). Вне Telegram — no-op. */
 export function closeMiniApp(): void {
+  if (!sdk) return
   try {
-    miniApp.close.ifAvailable()
+    sdk.miniApp.close.ifAvailable()
   } catch {
     /* вне Telegram или SDK не инициализирован */
   }
@@ -182,8 +186,9 @@ export function closeMiniApp(): void {
 
 /** Ссылка t.me — средствами Telegram (мини-апп закроется), иначе — обычным окном. */
 export function openTgLink(url: string): void {
+  if (!sdk) return
   try {
-    if (openTelegramLink.ifAvailable(url)[0]) return
+    if (sdk.openTelegramLink.ifAvailable(url)[0]) return
   } catch {
     /* не t.me, SDK не инициализирован — откроем окном */
   }
@@ -207,7 +212,7 @@ export function useOnReturn(onReturn: () => void): void {
     document.addEventListener('visibilitychange', onVisibility)
     let offActive: (() => void) | undefined
     try {
-      offActive = miniApp.isActive.sub((now, prev) => {
+      offActive = sdk?.miniApp.isActive.sub((now, prev) => {
         if (now && !prev) cb.current()
       })
     } catch {

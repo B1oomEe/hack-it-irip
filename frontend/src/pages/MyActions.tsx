@@ -1,3 +1,4 @@
+import { demoStorage } from '../demo/session'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LayoutGroup } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
@@ -45,7 +46,7 @@ const NO_ACTIONS = {
   text: 'Когда команда участвует в хаке, здесь появятся сроки и задачи.',
 }
 const SWIPE_HINT = 'Смахните дело вправо — готово, влево — отложить.'
-const SWIPE_HINT_KEY = 'hk:swipe-hint'
+const SWIPE_HINT_KEY = demoStorage('hk:swipe-hint')
 const SNOOZE_LABEL = { evening: 'Отложить до вечера', morning: 'Отложить до утра' } as const
 const SWIPE_SNOOZE_LABEL = { evening: 'До вечера', morning: 'До утра' } as const
 

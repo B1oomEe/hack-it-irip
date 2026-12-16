@@ -1,7 +1,7 @@
 """Сборка FastAPI-приложения."""
 
 from collections.abc import Callable
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, nullcontext
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -58,7 +58,23 @@ def create_app(
     *,
     lifespan: Lifespan | None = None,
 ) -> FastAPI:
+    demo = None
+    if settings.demo_enabled:
+        from hackit.api.demo import PREFIX, Demo
+
+        demo = Demo(settings)
+        original = lifespan
+
+        @asynccontextmanager
+        async def with_demo(application: FastAPI):
+            async with demo.lifespan(), original(application) if original else nullcontext():
+                yield
+
+        lifespan = with_demo
     app = FastAPI(title="hack-it API", version="0.1.0", lifespan=lifespan)
+    if demo:
+        demo.app.add_exception_handler(DomainError, _domain_error_handler)
+        app.mount(PREFIX, demo.app)
     app.state.settings = settings
     app.state.sessionmaker = sessionmaker
     app.add_exception_handler(DomainError, _domain_error_handler)
@@ -83,6 +99,7 @@ def create_app(
 def create_docs_app() -> FastAPI:
     """Приложение с заглушками вместо настроек — только для экспорта OpenAPI."""
     settings = Settings(
+        demo_enabled=False,
         bot_token="-",
         webhook_secret="-",
         public_base_url="https://example.com",
@@ -91,3 +108,18 @@ def create_docs_app() -> FastAPI:
         bot_username="docs_bot",
     )
     return create_app(settings, make_sessionmaker(make_engine(settings.database_url)))
+
+
+def create_api_only() -> FastAPI:
+    """Локальная сборка API без бота, вебхуков и воркера. Защита /api та же."""
+    settings = Settings()
+    engine = make_engine(settings.database_url)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        try:
+            yield
+        finally:
+            await engine.dispose()
+
+    return create_app(settings, make_sessionmaker(engine), lifespan=lifespan)

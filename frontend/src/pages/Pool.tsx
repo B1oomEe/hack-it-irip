@@ -1,3 +1,4 @@
+import { isDemo } from '../demo/session'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -77,7 +78,7 @@ export default function Pool() {
       <EmptyState icon={<IconPool />} {...ARCHIVE_EMPTY} />
     ) : (
       // без state: `/propose` и при прямом заходе — шторка над Пулом
-      <EmptyState icon={<IconPool />} {...FEED_EMPTY} action={{ label: 'Предложить хак', to: '/propose' }} />
+      <EmptyState icon={<IconPool />} {...FEED_EMPTY} action={isDemo ? undefined : { label: 'Предложить хак', to: '/propose' }} />
     )
   else if (shown!.length === 0)
     body = (
@@ -103,7 +104,7 @@ export default function Pool() {
     <section>
       <div className="mt-1 mb-3.5 flex min-h-11 items-center justify-between gap-3">
         <ScreenTitle>Пул</ScreenTitle>
-        {!archive && (
+        {!archive && !isDemo && (
           // «Новый хак» — шторка над лентой (`/propose`), лента под ней не двигается
           <PressLink
             to="/propose"

@@ -1,3 +1,4 @@
+import { isDemo } from '../demo/session'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -24,7 +25,7 @@ const NAME_HINT = 'Вы станете капитаном. Участников 
 const CREATED = 'Команда создана'
 const EMPTY = {
   title: 'Вы пока не в команде',
-  text: 'Создайте свою или попросите капитана пригласить вас — приглашение придёт в бот и появится здесь.',
+  text: isDemo ? 'Создайте команду или примите приглашение здесь.' : 'Создайте свою или попросите капитана пригласить вас — приглашение придёт в бот и появится здесь.',
 }
 type PartStatus = components['schemas']['PartStatus']
 
@@ -466,13 +467,13 @@ export default function Team() {
           leading={<IconCalendar />}
           title="Календарь команды"
         />
-        <Row
+        {!isDemo && <Row
           leading={<IconChat />}
           title="Чат команды"
           trailing={t.has_chat ? 'привязан' : 'не привязан'}
           chevron
           onClick={() => setChatOpen(true)}
-        />
+        />}
         {canManage && <Row to={`/teams/${id}/manage`} leading={<IconGear />} title="Управление командой" />}
       </List>
       <List

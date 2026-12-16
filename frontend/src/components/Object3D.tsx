@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { isDemo } from '../demo/session'
 import type { Scene3D } from '../three/env'
 import { ACCENT_HEX, getScheme, onSchemeChange } from '../theme'
 
@@ -36,9 +37,14 @@ function hasWebGL(): boolean {
     const probe = document.createElement('canvas')
     const ctx = (probe.getContext('webgl2') ?? probe.getContext('webgl')) as WebGLRenderingContext | null
     if (!ctx) return false
+    // WebGL может работать на CPU и задерживать даже прокрутку списка дел. В браузерном
+    // демо в этом случае оставляем штатные постеры. Данные рендерера никуда не отправляем.
+    const info = isDemo && ctx.getExtension?.('WEBGL_debug_renderer_info')
+    const software = info && /swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i
+      .test(ctx.getParameter(info.UNMASKED_RENDERER_WEBGL))
     // Пробный контекст сразу отдаём: iOS ограничивает число живых WebGL-контекстов.
     ctx.getExtension?.('WEBGL_lose_context')?.loseContext()
-    return true
+    return !software
   } catch {
     return false
   }

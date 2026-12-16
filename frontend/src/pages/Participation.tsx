@@ -1,5 +1,6 @@
+import { isDemo } from '../demo/session'
 import { useState } from 'react'
-import { useLocation, useParams } from 'react-router-dom'
+import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import type { components } from '../api/schema'
 import EventRow from '../components/EventItem'
 import EventSheet from '../components/EventSheet'
@@ -39,7 +40,16 @@ export default function Participation() {
   const me = useMe()
   const { data: p, isPending, error, refetch } = usePart(id)
   useRefetchOnReturn(['participation', id], ['me'])
-  const [caseId, setCaseId] = useState<number | null>(null)
+  const [params, setParams] = useSearchParams()
+  const [opened, setOpened] = useState<number | null>(null)
+  const caseId = isDemo ? Number(params.get('case')) : opened
+  function setCaseId(value: number | null) {
+    if (!isDemo) return setOpened(value)
+    const next = new URLSearchParams(params)
+    if (value) next.set('case', String(value))
+    else next.delete('case')
+    setParams(next, { replace: value === null })
+  }
   const meId = me.data?.user.id ?? -1
   const stageTitle = p?.stages.find((s) => s.id === p.outcome_stage_id)?.title
   // и пока грузится, и на 404/403 «Назад» есть: по истории, а с прямого захода — к командам

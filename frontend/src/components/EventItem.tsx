@@ -1,3 +1,4 @@
+import { isDemo } from '../demo/session'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { api } from '../api/client'
@@ -164,7 +165,7 @@ export default function EventRow({
                     aria-label={`${s.user.display_name}: ${s.done_at ? 'отметился' : 'не отметился'}`}
                   />
                   <span className="text-ink-2">{s.user.display_name}</span>
-                  {!s.has_started_bot && <span className="text-footnote text-muted">{NO_BOT}</span>}
+                  {!isDemo && !s.has_started_bot && <span className="text-footnote text-muted">{NO_BOT}</span>}
                 </li>
               ))}
             </ul>

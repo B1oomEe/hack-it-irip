@@ -1,3 +1,4 @@
+import { isDemo } from './demo/session'
 import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
@@ -15,6 +16,7 @@ import TabBar from './components/TabBar'
 import { AppTopBar, ScreenTitleProvider } from './components/chrome'
 import { AuthGate, EmptyState, ListSkeleton, ToastProvider } from './components/feedback'
 import { IconInfo } from './components/icons'
+import { Button } from './components/ui'
 import { motionStatus, onMotionStatus } from './lib/motionLoader'
 import { useBackButton, useSchemeChrome } from './lib/telegram'
 
@@ -47,6 +49,7 @@ function HackathonSheet() {
   const close = useCallback(() => navigate(-1), [navigate])
   return (
     <Sheet label="Хакатон" onClose={close}>
+      {isDemo && <Button variant="tertiary" onClick={close}>Назад</Button>}
       <Hackathon inSheet />
     </Sheet>
   )
@@ -61,7 +64,7 @@ export default function App() {
   // а «Новый хак» — всё равно шторкой над Пулом
   const carried = (location.state as { background?: Location } | null)?.background
   const bg =
-    motion === 'failed' ? undefined : (carried ?? (location.pathname === '/propose' ? PROPOSE_BACKGROUND : undefined))
+    motion === 'failed' || (isDemo && location.pathname === '/propose') ? undefined : (carried ?? (location.pathname === '/propose' ? PROPOSE_BACKGROUND : undefined))
   return (
     <ScreenTitleProvider>
       {/* один тост на всё приложение: над таббаром и шторками */}
@@ -77,7 +80,7 @@ export default function App() {
               <Route path="/" element={<Pool />} />
               <Route path="/hackathons/:id" element={<Hackathon />} />
               {/* сюда — только без фич motion: иначе «Новый хак» — шторка над Пулом */}
-              <Route path="/propose" element={<Propose />} />
+              {!isDemo && <Route path="/propose" element={<Propose />} />}
               <Route path="/teams" element={<Teams />} />
               <Route path="/teams/:id" element={<Team />} />
               <Route path="/teams/:id/manage" element={<TeamManage />} />
@@ -87,20 +90,20 @@ export default function App() {
               <Route path="/showcase" element={<Showcase />} />
               <Route path="/showcase/teams/:id" element={<ShowcaseDetail kind="teams" />} />
               <Route path="/showcase/users/:id" element={<ShowcaseDetail kind="users" />} />
-              <Route
+              {!isDemo && <Route
                 path="/admin"
                 element={
                   <Suspense fallback={<ListSkeleton />}>
                     <Admin />
                   </Suspense>
                 }
-              />
+              />}
               <Route path="*" element={<NotFound />} />
             </Routes>
             {bg && (
               <Routes>
                 <Route path="/hackathons/:id" element={<HackathonSheet />} />
-                <Route path="/propose" element={<ProposeSheet />} />
+                {!isDemo && <Route path="/propose" element={<ProposeSheet />} />}
               </Routes>
             )}
             <TabBar />

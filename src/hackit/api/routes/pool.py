@@ -17,18 +17,24 @@ from hackit.domain.types import HackathonDraft, HackStatus, HackSummary
 from hackit.importer import dedup, extract, jobs
 
 router = APIRouter(tags=["hackathons"])
+catalog = APIRouter()
 
 
-@router.get("/hackathons", operation_id="listHackathons", response_model=list[HackSummary])
+@catalog.get("/hackathons", operation_id="listHackathons", response_model=list[HackSummary])
 async def list_hackathons(s: SessionDep, actor: ActorDep, status: HackStatus = HackStatus.pool):
     pairs = await pool.list_pool(s, actor, status)
     mine = await participation.mine_for_hacks(s, actor, [h.id for h, _ in pairs])
     return [hack_summary(h, dl, mine.get(h.id)) for h, dl in pairs]
 
 
-@router.get("/hackathons/{hack_id}", operation_id="getHackathon", response_model=sc.HackathonDetail)
+@catalog.get(
+    "/hackathons/{hack_id}", operation_id="getHackathon", response_model=sc.HackathonDetail
+)
 async def get_hackathon(hack_id: int, s: SessionDep, actor: ActorDep):
     return await hack_detail(s, actor, await pool.get(s, actor, hack_id))
+
+
+router.include_router(catalog)
 
 
 @router.post("/import-jobs", operation_id="startImport", response_model=sc.ImportStartOut)

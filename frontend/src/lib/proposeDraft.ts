@@ -1,3 +1,4 @@
+import { demoStorage } from '../demo/session'
 import type { Draft } from './draft'
 
 /**
@@ -7,7 +8,7 @@ import type { Draft } from './draft'
  */
 export type SavedDraft = { url: string; draft: Draft }
 
-const KEY = 'hk:propose-draft'
+const KEY = demoStorage('hk:propose-draft')
 
 /** Черновик ли это (а не мусор старой версии или чужая запись под тем же ключом). */
 function isSaved(v: unknown): v is SavedDraft {

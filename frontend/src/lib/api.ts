@@ -1,3 +1,4 @@
+import { isDemo } from '../demo/session'
 import { type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { ApiError, ERROR_TEXT, kindOfStatus } from '../api/error'
@@ -62,6 +63,7 @@ const SA_KEY = 'hk:sa'
 
 /** Суперадмин ли по прошлому ответу `/me` — чтобы вкладка «Админка» не появлялась с задержкой. */
 export function readSaCache(): boolean {
+  if (isDemo) return false
   try {
     return localStorage.getItem(SA_KEY) === '1'
   } catch {
@@ -70,6 +72,7 @@ export function readSaCache(): boolean {
 }
 
 function writeSaCache(isSuperadmin: boolean) {
+  if (isDemo) return
   try {
     if (isSuperadmin) localStorage.setItem(SA_KEY, '1')
     else localStorage.removeItem(SA_KEY)

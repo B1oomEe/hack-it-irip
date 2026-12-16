@@ -1,10 +1,11 @@
+import { demoStorage } from '../demo/session'
 /**
  * Какая вкладка подсвечена. На корне — он сам; на детальном экране — та, откуда пришли
  * (последний корень, где был пользователь); при заходе по ссылке из бота — по карте маршрутов.
  */
 export const ROOTS = ['/', '/teams', '/my', '/showcase', '/admin'] as const
 
-const KEY = 'hk:tab'
+const KEY = demoStorage('hk:tab')
 
 // модульная копия: sessionStorage может быть недоступен (приватный режим, запрет)
 let remembered: string | null = null

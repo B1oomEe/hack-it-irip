@@ -1,3 +1,5 @@
+import { isDemo } from '../demo/session'
+import { ExampleLinks } from '../demo/Examples'
 import { useEffect, useId, useState } from 'react'
 import { ApiError, humanError } from '../lib/api'
 import { type Scope, type Submission, useChangeSubmission, useSubmission } from '../lib/submission'
@@ -201,6 +203,7 @@ function Editor({ scope, view, busy, retry, edit, onSaved, onClose }: Content & 
               )}
             </Field>
           )}
+          {isDemo && link && <ExampleLinks onPick={(url) => { setText(url); write.reset() }} />}
           {!link && (
             <SelectField
               label="Ответственный" value={assignee} error={assigneeError}

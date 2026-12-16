@@ -2,7 +2,10 @@
 
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
+from urllib.parse import urlsplit
 
+from pydantic import AnyHttpUrl
 from sqlalchemy import Select, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -261,5 +264,64 @@ async def reassign(
     if item.assignee_id != assignee_id:
         item.assignee_id = assignee_id
         ctx.changed()
+        await s.flush()
+    return ctx.view()
+
+
+def _link(value: str) -> str:
+    url = value.strip()
+    if not url:
+        raise Invalid("Добавьте ссылку")
+    # Проверяем исходную строку: парсеры могут сами отбросить табуляцию,
+    # исправить отсутствующий хост или добавить «/». Сохраняем без пересборки.
+    try:
+        parsed = urlsplit(url)
+        if (
+            not parsed.hostname
+            or not parsed.hostname.strip(".")
+            or parsed.username is not None
+            or "\\" in url
+            or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url)
+        ):
+            raise ValueError
+        AnyHttpUrl(url)
+    except ValueError:
+        raise Invalid("Укажите полную ссылку, начиная с https:// или http://") from None
+    return url
+
+
+async def set_link(
+    s: AsyncSession,
+    actor: Actor,
+    part_id: int,
+    case_id: int,
+    item_id: int,
+    *,
+    url: str,
+    revision: int,
+) -> SubmissionView:
+    ctx = await _load(s, actor, part_id, case_id, write=True)
+    item = ctx.item(item_id)
+    if item.assignee_id != actor.user_id or actor.user_id not in ctx.roster:
+        raise Forbidden("Изменить ссылку может только назначенный ответственный")
+    ctx.check_revision(revision)
+    url = _link(url)
+    if item.url != url:
+        item.url = url
+        ctx.changed()
+        await s.flush()
+    return ctx.view()
+
+
+async def confirm(
+    s: AsyncSession, actor: Actor, part_id: int, case_id: int, *, revision: int, now: datetime
+) -> SubmissionView:
+    ctx = await _load(s, actor, part_id, case_id, write=True, captain=True)
+    ctx.check_revision(revision)
+    if not ctx.view().can_confirm:
+        raise Conflict("Сначала назначьте ответственных и добавьте все ссылки")
+    if ctx.submission.confirmed_at is None:
+        ctx.submission.confirmed_at = now
+        ctx.submission.confirmed_by = actor.user_id
         await s.flush()
     return ctx.view()

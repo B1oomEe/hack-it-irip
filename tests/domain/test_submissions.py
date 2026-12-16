@@ -1,8 +1,11 @@
+from datetime import timedelta
+from itertools import combinations
+
 import pytest
 from sqlalchemy import select
 
 from hackit import clock
-from hackit.db.models import Hackathon
+from hackit.db.models import Hackathon, Stage
 from hackit.domain import participation, people, pool, teams
 from hackit.domain import submissions as sub
 from hackit.domain.errors import Conflict, Forbidden, Invalid, NotFound
@@ -10,8 +13,10 @@ from hackit.domain.types import HackathonDraft, PartStatus
 from tests.factories import (
     actor,
     make_participation,
+    make_state,
     make_submission_case,
     make_team,
+    make_team_event,
     make_user,
 )
 
@@ -149,3 +154,142 @@ async def test_current_captain_even_outside_roster_and_read_only_status(session,
     assert not (await sub.get_view(session, actor(k), p.id, a)).items[0].can_edit_link
     with pytest.raises(Conflict):
         await sub.add_item(*args, a, title="Б", assignee_id=k.id, revision=1)
+
+
+A = "https://example.org/Слайды%20А?x=1&x=2#часть"
+B = "http://example.org:8080/b"
+
+
+async def test_only_assignee_can_set_link_and_only_captain_can_confirm(session, case):
+    k, u, p, a, _ = case
+    args = session, actor(k), p.id, a
+    now = clock.now()
+    with pytest.raises(Conflict):
+        await sub.confirm(*args, revision=0, now=now)
+    v = await sub.add_item(*args, title="Демо", assignee_id=u.id, revision=0)
+    item = v.items[0].id
+    with pytest.raises(Conflict):
+        await sub.confirm(*args, revision=1, now=now)
+    with pytest.raises(Forbidden):
+        await sub.set_link(*args, item, url=A, revision=1)
+    await sub.set_link(session, actor(u), p.id, a, item, url=A, revision=1)
+    with pytest.raises(Forbidden):
+        await sub.confirm(session, actor(u, True), p.id, a, revision=2, now=now)
+    confirmed = await sub.confirm(*args, revision=2, now=now)
+    assert confirmed.confirmed_by == k.id and confirmed.confirmed_at == now
+    assert await sub.confirm(*args, revision=2, now=now + timedelta(hours=1)) == confirmed
+    assert await sub.reassign(*args, item, revision=2, assignee_id=u.id) == confirmed
+    v = await sub.reassign(*args, item, revision=2, assignee_id=k.id)
+    assert v.revision == 3 and v.items[0].url == A and v.confirmed_at is None
+    with pytest.raises(Forbidden):
+        await sub.set_link(session, actor(u), p.id, a, item, url=B, revision=3)
+    await sub.set_link(*args, item, url=B, revision=3)
+    await sub.confirm(*args, revision=4, now=now)
+    v = await sub.add_item(*args, title="Видео", assignee_id=u.id, revision=4)
+    assert v.confirmed_by is None and (v.ready_count, v.total, v.revision) == (1, 2, 5)
+
+
+async def test_invalid_or_same_url_preserves_confirmation_and_previous_link(session, case):
+    k, _, p, a, _ = case
+    args = session, actor(k), p.id, a
+    v = await sub.add_item(*args, title="Файл", assignee_id=k.id, revision=0)
+    item = v.items[0].id
+    await sub.set_link(*args, item, url="  " + A + "  ", revision=1)
+    confirmed = await sub.confirm(*args, revision=2, now=clock.now())
+    assert confirmed.items[0].url == A
+    assert await sub.set_link(*args, item, url=A, revision=2) == confirmed
+    with pytest.raises(Invalid, match="Добавьте ссылку"):
+        await sub.set_link(*args, item, url=" \n ", revision=2)
+    for bad in (
+        "example.org",
+        "//host",
+        "https:///path",
+        "javascript:alert(1)",
+        "ftp://site",
+        "https://user@site",
+        "http://user:pass@site",
+        "https://@site",
+        "https://[x",
+        "http://foo:99999",
+        "https://a b",
+        "https://foo\nbar",
+        "https://a\\b",
+        "http://.",
+        "https://a:abc",
+        "https://%00",
+        "https://ex.org/a\x00b",
+    ):
+        with pytest.raises(Invalid, match="Укажите полную ссылку"):
+            await sub.set_link(*args, item, url=bad, revision=2)
+    assert await sub.get_view(*args) == confirmed
+    await sub.set_link(*args, item, url=B, revision=2)
+    with pytest.raises(Conflict):
+        await sub.set_link(*args, item, url=A, revision=2)
+    assert (await sub.get_view(*args)).items[0].url == B
+    reverted = await sub.set_link(*args, item, url=A, revision=3)
+    assert reverted.revision == 4 and reverted.confirmed_at is None
+
+
+@pytest.mark.parametrize("change", ["case", "roster", "deactivate", "team"])
+async def test_invalidating_confirmation_preserves_all_links(session, case, change):
+    k, u, p, a, b = case
+    args = session, actor(k), p.id, a
+    for rev in (0, 2):
+        v = await sub.add_item(*args, title=f"Слайды {rev}", assignee_id=u.id, revision=rev)
+        await sub.set_link(session, actor(u), p.id, a, v.items[-1].id, url=A, revision=rev + 1)
+    confirmed = await sub.confirm(*args, revision=4, now=clock.now())
+    await participation.set_cases(session, actor(k), p.id, [a, b])
+    assert await sub.get_view(*args) == confirmed
+    if change == "case":
+        await participation.set_cases(session, actor(k), p.id, [b])
+        await participation.set_cases(session, actor(k), p.id, [a])
+    elif change == "roster":
+        await participation.set_roster(session, actor(k), p.id, [k.id])
+    elif change == "deactivate":
+        await people.deactivate(session, actor(k, True), u.id)
+    else:
+        await teams.leave(session, actor(u), p.team_id)
+    fresh = await sub.get_view(*args)
+    assert fresh.confirmed_at is None and fresh.revision == 5
+    assert fresh.ready_count == 2 and [i.url for i in fresh.items] == [A, A]
+    with pytest.raises(Conflict):
+        await sub.confirm(*args, revision=4, now=clock.now())
+    if change != "case":
+        assert not fresh.can_confirm and all(i.assignee is None for i in fresh.items)
+        with pytest.raises(Conflict):
+            await sub.confirm(*args, revision=5, now=clock.now())
+    else:
+        assert fresh.can_confirm
+
+
+@pytest.mark.parametrize("missing", list(combinations(range(5), 2)))
+async def test_five_closed_tasks_do_not_hide_two_missing_links(session, case, missing):
+    k, u, p, a, _ = case
+    args = session, actor(k), p.id, a
+    stage = await session.scalar(select(Stage).where(Stage.hackathon_id == p.hackathon_id))
+    titles = ("Презентация", "Прототип", "Репозиторий", "Видео", "Документация")
+    for index, title in enumerate(titles):
+        who = (k, u)[index % 2]
+        event = await make_team_event(session, p, stage=stage, title=title, assignee=who)
+        await make_state(session, event, who, done_at=clock.now(), done_by=who)
+        v = await sub.add_item(*args, title=title, assignee_id=who.id, revision=index)
+    before = await participation.get_view(session, actor(k), p.id)
+    assert len(before.stages[0].events) == 5
+    assert all(e.statuses[0].done_at for e in before.stages[0].events)
+    for i in [i for i in range(5) if i not in missing] + list(missing):
+        v = await sub.set_link(
+            session,
+            actor((k, u)[i % 2]),
+            p.id,
+            a,
+            v.items[i].id,
+            url=f"https://example.org/{i}",
+            revision=v.revision,
+        )
+        if v.revision == 8:
+            v = await sub.get_view(*args)
+            assert (v.ready_count, v.total, v.can_confirm) == (3, 5, False)
+            assert [item.title for item in v.items if not item.url] == [titles[j] for j in missing]
+    v = await sub.get_view(*args)
+    assert v.ready_count == 5 and v.can_confirm and v.confirmed_at is None
+    assert await participation.get_view(session, actor(k), p.id) == before

@@ -432,3 +432,45 @@ test('late_joiner_hint_shown', async () => {
   await screen.findByRole('heading', { name: 'Хакатон Бета' })
   expect(screen.queryByText(/присоединился после регистрации/)).toBeNull()
 })
+
+const sampleCase = { id: 8, title: 'Город', selected: false, description: '', prize: '', track: '' }
+
+test('captain_opens_existing_picker_when_no_case_selected', async () => {
+  withPart({ cases: [sampleCase], can_manage: true })
+  server.use(http.get('*/api/teams/1', () => HttpResponse.json({ members: [] })))
+  renderApp('/p/7')
+  await userEvent.click(await screen.findByRole('link', { name: 'Выбрать кейс' }))
+  const picker = await screen.findByRole('dialog', { name: 'Кейсы' })
+  expect(within(picker).getByRole('checkbox', { name: 'Город' })).toHaveAttribute('aria-checked', 'false')
+})
+
+test('member_without_case_gets_hint_not_implicit_first_case', async () => {
+  withPart({ cases: [sampleCase] }, { user: { id: 11, display_name: 'Пётр', username: '', has_started_bot: true } })
+  renderApp('/p/7')
+  const group = await screen.findByRole('list', { name: 'Кейс' })
+  expect(group).toHaveTextContent(/капитан/i)
+  expect(within(group).queryByRole('button')).toBeNull()
+  expect(within(group).queryByRole('link')).toBeNull()
+})
+
+test('member_reopens_selected_case_with_fresh_materials_and_back_returns_to_participation', async () => {
+  withPart({ cases: [{ ...sampleCase, selected: true }, { ...sampleCase, id: 9, title: 'Лес', selected: true }] },
+    { user: { id: 11, display_name: 'Пётр', username: '', has_started_bot: true } })
+  let title = 'Видео'
+  server.use(http.get('*/api/participations/7/cases/:caseId/submission', ({ params }) => HttpResponse.json({
+    can_manage: false, can_confirm: false, read_only_reason: null, assignees: [], confirmed_at: null, confirmed_by: null,
+    revision: 1, total: 1, ready_count: 0, items: [{ id: 1, title: params.caseId === '8' ? title : 'План',
+      assignee: { id: 11, display_name: 'Пётр' }, url: null, can_edit_link: true }],
+  })))
+  renderApp('/p/7')
+  for (const [name, material] of [['Город', 'Видео'], ['Лес', 'План'], ['Город', 'Демо']]) {
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(name) }))
+    const sheet = await screen.findByRole('dialog', { name: 'Материалы к сдаче' })
+    expect(await within(sheet).findByText(material)).toBeInTheDocument()
+    if (material !== 'Видео') expect(within(sheet).queryByText('Видео')).toBeNull()
+    act(() => back.handler!())
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    title = 'Демо'
+  }
+  expect(screen.getByText('Хакатон Бета')).toBeInTheDocument()
+}, 15_000)

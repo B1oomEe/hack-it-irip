@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Fragment, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
 import ChatSheet from '../components/ChatSheet'
@@ -320,7 +320,8 @@ export default function ParticipationEdit() {
   // вернулись из Telegram, где привязывали чат: строка поста и шторка чата — по свежим данным
   useRefetchOnReturn(['participation', id], ['team', p?.team.id])
   const apply = useApplyPart(id)
-  const [sheet, setSheet] = useState<SheetKind | null>(null)
+  const { state } = useLocation()
+  const [sheet, setSheet] = useState<SheetKind | null>(state?.pickCases ? 'cases' : null)
   // шторка ивента: ивент, «new» — новый
   const [editing, setEditing] = useState<Ev | 'new' | null>(null)
   const events = useEventDelete(id)
@@ -406,7 +407,7 @@ export default function ParticipationEdit() {
           onClose={() => setSheet(null)}
         />
       )}
-      {sheet === 'cases' && (
+      {sheet === 'cases' && p.cases.length > 0 && (
         <PickSheet
           title={CASES}
           options={caseOptions}

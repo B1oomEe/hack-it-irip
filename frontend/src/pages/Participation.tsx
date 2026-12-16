@@ -1,22 +1,21 @@
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
-import { api } from '../api/client'
 import type { components } from '../api/schema'
 import EventRow from '../components/EventItem'
 import EventSheet from '../components/EventSheet'
 import Notes from '../components/Notes'
 import StageTimeline from '../components/StageTimeline'
 import StatusSheet from '../components/StatusSheet'
+import SubmissionSheet from '../components/SubmissionSheet'
 import { DetailSkeleton, ErrorState } from '../components/feedback'
 import { IconGear, IconInfo } from '../components/icons'
 import { Avatar, List, Row } from '../components/list'
 import { BackLink, Button, Chip, DetailTitle, Overline, Section } from '../components/ui'
-import { unwrap, useMe } from '../lib/api'
+import { useMe, useRefetchOnReturn } from '../lib/api'
 import { teamColor } from '../lib/calendar'
 import { useNow } from '../lib/deadline'
 import { STATUS_LABEL, STATUS_TONE, formatMsk, formatRange, memberSubtitle, mskTodayIso } from '../lib/format'
-import { nextStatuses, useEventDelete, withoutHidden } from '../lib/part'
+import { nextStatuses, useEventDelete, usePart, withoutHidden } from '../lib/part'
 import { useBackButton } from '../lib/telegram'
 
 type PartStatus = components['schemas']['PartStatus']
@@ -38,11 +37,9 @@ const LATE_JOINER = 'Ты присоединился после регистра
 export default function Participation() {
   const id = Number(useParams().id)
   const me = useMe()
-  const { data: p, isPending, error, refetch } = useQuery({
-    queryKey: ['participation', id],
-    queryFn: async () =>
-      unwrap(await api.GET('/api/participations/{part_id}', { params: { path: { part_id: id } } }), 'Не удалось загрузить участие'),
-  })
+  const { data: p, isPending, error, refetch } = usePart(id)
+  useRefetchOnReturn(['participation', id], ['me'])
+  const [caseId, setCaseId] = useState<number | null>(null)
   const meId = me.data?.user.id ?? -1
   const stageTitle = p?.stages.find((s) => s.id === p.outcome_stage_id)?.title
   // и пока грузится, и на 404/403 «Назад» есть: по истории, а с прямого захода — к командам
@@ -73,6 +70,7 @@ export default function Participation() {
   const team = me.data?.teams.find((t) => t.id === p.team.id)
   const explainer = EXPLAINER[p.status]
   const cases = p.cases.filter((c) => c.selected)
+  const selected = cases.find((c) => c.id === caseId)
   const outcome = p.outcome_place
     ? `${p.outcome_place} место`
     : stageTitle
@@ -144,12 +142,26 @@ export default function Participation() {
         ))}
       </List>
 
-      {cases.length > 0 && (
-        <List title="Кейс">
-          {cases.map((c) => (
-            <Row key={c.id} title={c.title} subtitle={c.track || undefined} />
-          ))}
-        </List>
+      <List title="Кейс">
+        {cases.map((c) => (
+          <Row
+            key={c.id} title={c.title} wrap chevron
+            subtitle={[c.track, 'Материалы к сдаче'].filter(Boolean).join(' · ')}
+            onClick={() => setCaseId(c.id)}
+          />
+        ))}
+        {!cases.length && (p.cases.length === 0
+          ? <Row title="У хакатона пока нет кейсов" />
+          : p.team.captain_id === meId && p.can_manage
+            ? <Row title="Выбрать кейс" to={`/p/${id}/manage`} state={{ pickCases: true }} />
+            : <Row title="Когда капитан выберет кейс, здесь появятся материалы к сдаче" />)}
+      </List>
+      {selected && me.data && (
+        <SubmissionSheet
+          key={`${id}:${selected.id}:${meId}`}
+          partId={id} caseId={selected.id} caseTitle={selected.title} userId={meId}
+          onClose={() => setCaseId(null)}
+        />
       )}
 
       {p.polls.map((poll) => (

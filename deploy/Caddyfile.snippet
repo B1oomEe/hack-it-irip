@@ -19,6 +19,16 @@ hackit.example.com {
 		reverse_proxy 127.0.0.1:8080
 	}
 
+	# Вложенные HTML-входы не должны попадать в fallback Telegram SPA.
+	redir /sdo /sdo/ 308
+	redir /sdo/docs /sdo/docs/ 308
+	handle /sdo/* {
+		root * /srv/hack-it/miniapp
+		header Cache-Control "no-cache"
+		header /sdo/docs/openapi.yaml Content-Type "application/yaml; charset=utf-8"
+		file_server
+	}
+
 	# остальное — статика мини-аппа (SPA)
 	handle {
 		root * /srv/hack-it/miniapp

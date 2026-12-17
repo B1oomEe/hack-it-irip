@@ -22,6 +22,7 @@ from hackit import clock
 from hackit.db.models import BaseEvent, Hackathon, ReviewBrief
 from hackit.domain.types import BriefStatus, HackathonDraft, RegSource
 
+REGISTRATION_STEM = "регистрац"
 _END_OF_DAY = time(23, 59)
 
 # Каталоги анонсов, редиректы и сокращалки: ссылка на них — не регистрация. Хосты в IDNA
@@ -86,7 +87,7 @@ def summary_fields(dl: Deadline | None) -> dict[str, object]:
 
 def is_registration_title(title: str) -> bool:
     """Событие регистрации — по слову «регистрац» в названии (одно правило на весь домен)."""
-    return "регистрац" in title.lower()
+    return REGISTRATION_STEM in title.lower()
 
 
 def registration_event(events: Iterable[BaseEvent]) -> BaseEvent | None:

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hackit.ai.provider import AIError
 from hackit.api.routes import (
     admin,
+    integration,
     me,
     notes,
     participations,
@@ -91,6 +92,7 @@ def create_app(
         posts,
         showcase,
         admin,
+        integration,
     ):
         app.include_router(module.router, prefix="/api")
     return app

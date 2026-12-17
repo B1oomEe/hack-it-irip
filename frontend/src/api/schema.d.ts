@@ -237,6 +237,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integration/v1/hackathons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Список опубликованных хакатонов
+         * @description Без авторизации. Поиск без учёта регистра. Неизвестные сроки — в конце при сортировке
+         *     по сроку. При совпадениях — по возрастанию id.
+         */
+        get: operations["catalog_api_integration_v1_hackathons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integration/v1/hackathons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Карточка опубликованного хакатона
+         * @description Без авторизации. Недоступные записи неотличимы от отсутствующих.
+         */
+        get: operations["card_api_integration_v1_hackathons__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invitations/{invitation_id}": {
         parameters: {
             query?: never;
@@ -1688,6 +1729,98 @@ export interface components {
             has_started_bot: boolean;
             user: components["schemas"]["UserRef"];
         };
+        /** SdoCase */
+        SdoCase: {
+            /** Description */
+            description: string;
+            /** Prize */
+            prize: string;
+            /** Title */
+            title: string;
+            /** Track */
+            track: string;
+        };
+        /** SdoDetail */
+        SdoDetail: {
+            /** Cases */
+            cases: components["schemas"]["SdoCase"][];
+            /** Description */
+            description: string;
+            /** Ends On */
+            ends_on: string | null;
+            format: components["schemas"]["HackFormat"] | null;
+            /** Id */
+            id: number;
+            /** Location */
+            location: string;
+            /** Organizer */
+            organizer: string;
+            /** Prize */
+            prize: string;
+            /**
+             * Registration Deadline
+             * @description Конец регистрации по анонсу или событию, МСК. Неизвестный срок — null.
+             */
+            registration_deadline: string | null;
+            /** Registration Url */
+            registration_url: string | null;
+            /** Stages */
+            stages: components["schemas"]["SdoStage"][];
+            /** Starts On */
+            starts_on: string | null;
+            /** Team Size */
+            team_size: string;
+            /** Title */
+            title: string;
+            /** Website */
+            website: string | null;
+        };
+        /** SdoNotFound */
+        SdoNotFound: {
+            /** Detail */
+            detail: string;
+        };
+        /** SdoPage */
+        SdoPage: {
+            /** Items */
+            items: components["schemas"]["SdoSummary"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** SdoStage */
+        SdoStage: {
+            /** Ends On */
+            ends_on: string | null;
+            /** Starts On */
+            starts_on: string | null;
+            /** Title */
+            title: string;
+        };
+        /** SdoSummary */
+        SdoSummary: {
+            /** Ends On */
+            ends_on: string | null;
+            format: components["schemas"]["HackFormat"] | null;
+            /** Id */
+            id: number;
+            /** Location */
+            location: string;
+            /** Organizer */
+            organizer: string;
+            /**
+             * Registration Deadline
+             * @description Конец регистрации по анонсу или событию, МСК. Неизвестный срок — null.
+             */
+            registration_deadline: string | null;
+            /** Starts On */
+            starts_on: string | null;
+            /** Title */
+            title: string;
+        };
         /** SetStatusIn */
         SetStatusIn: {
             status: components["schemas"]["PartStatus"];
@@ -2516,6 +2649,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalog_api_integration_v1_hackathons_get: {
+        parameters: {
+            query?: {
+                /** @description Часть названия или организатора */
+                q?: string;
+                /** @description Формат участия */
+                format?: components["schemas"]["HackFormat"] | null;
+                /** @description По сроку регистрации или названию */
+                sort?: "deadline" | "title";
+                /** @description Размер страницы */
+                limit?: number;
+                /** @description Сколько записей пропустить */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный запрос */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "ends_on": "2031-04-06",
+                     *           "format": "online",
+                     *           "id": 1,
+                     *           "location": "",
+                     *           "organizer": "Лаборатория примеров",
+                     *           "registration_deadline": "2031-04-01T18:00:00+03:00",
+                     *           "starts_on": "2031-04-04",
+                     *           "title": "Город в движении"
+                     *         }
+                     *       ],
+                     *       "limit": 20,
+                     *       "offset": 0,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SdoPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    card_api_integration_v1_hackathons__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор из списка (цифры 0–9) */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешный запрос */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "cases": [],
+                     *       "description": "Проектируем доступный транспорт.",
+                     *       "ends_on": "2031-04-06",
+                     *       "format": "online",
+                     *       "id": 1,
+                     *       "location": "",
+                     *       "organizer": "Лаборатория примеров",
+                     *       "prize": "",
+                     *       "registration_deadline": "2031-04-01T18:00:00+03:00",
+                     *       "registration_url": "https://example.org/city/register",
+                     *       "stages": [],
+                     *       "starts_on": "2031-04-04",
+                     *       "team_size": "3–5",
+                     *       "title": "Город в движении",
+                     *       "website": "https://example.org/city"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SdoDetail"];
+                };
+            };
+            /** @description Анонс отсутствует или недоступен */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SdoNotFound"];
                 };
             };
             /** @description Validation Error */

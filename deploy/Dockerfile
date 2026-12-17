@@ -11,6 +11,7 @@ RUN printf '%s\n' 'require("tls").DEFAULT_ECDH_CURVE = "X25519:prime256v1";' > /
 ENV NODE_OPTIONS="--require /opt/tls-classic.cjs"
 RUN npm ci
 COPY frontend/ ./
+COPY contracts/sdo-openapi.yaml /contracts/sdo-openapi.yaml
 # VITE_API_URL не задаём: API на том же origin, что и страница
 RUN npm run build
 

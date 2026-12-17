@@ -1,5 +1,6 @@
 """GigaChat: текст, структурированный ответ и картинки."""
 
+import asyncio
 import base64
 import json
 import re
@@ -31,16 +32,21 @@ async def _complete(client: Any, messages: list[dict[str, str]], **extra: Any) -
         resp = await client.achat({"messages": messages, **extra})
         return resp.choices[0].message.content or ""
     except Exception as e:  # любой сбой SDK/сети
-        raise AIError(f"GigaChat: {e}") from e
+        raise AIError.from_sdk("GigaChat", e) from None
 
 
 class GigaChatLLM:
     def __init__(self, settings: Settings, client: Any = None):
         self._client = client or _client(settings)
+        # В worker ленты и досье делят клиента. Лимит проекта — один запрос.
+        self._lock = asyncio.Lock()
+
+    async def _chat(self, messages: list[dict[str, str]], **extra: Any) -> str:
+        async with self._lock:
+            return await _complete(self._client, messages, **extra)
 
     async def text(self, *, system: str, user: str) -> str:
-        return await _complete(
-            self._client,
+        return await self._chat(
             [{"role": "system", "content": system}, {"role": "user", "content": user}],
         )
 
@@ -53,13 +59,13 @@ class GigaChatLLM:
             {"role": "system", "content": sys_full},
             {"role": "user", "content": user},
         ]
-        error: Exception | None = None
+        error: AIError | None = None
         for _ in range(2):
-            raw = await _complete(self._client, messages, temperature=0.1)
+            raw = await self._chat(messages, temperature=0.1)
             try:
                 return schema.model_validate_json(_strip_fence(raw))
             except ValidationError as e:
-                error = e
+                error = AIError.from_sdk("GigaChat: невалидный JSON", e)
                 messages = [
                     *messages,
                     {"role": "assistant", "content": raw},
@@ -68,7 +74,8 @@ class GigaChatLLM:
                         "content": f"Ответ не прошёл проверку: {e}. Верни исправленный JSON.",
                     },
                 ]
-        raise AIError(f"GigaChat: невалидный JSON: {error}")
+        assert error is not None
+        raise error
 
 
 def _strip_fence(raw: str) -> str:
@@ -97,4 +104,4 @@ class GigaChatImage:
             img = await self._client.aget_image(m.group(1))
             return base64.b64decode(img.content)
         except Exception as e:
-            raise AIError(f"GigaChat: не удалось скачать картинку: {e}") from e
+            raise AIError.from_sdk("GigaChat: не удалось скачать картинку", e) from None

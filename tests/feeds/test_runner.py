@@ -1,10 +1,15 @@
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
+import httpx
 import pytest
+from gigachat.exceptions import RateLimitError
 from sqlalchemy import delete, func, select
 
 from hackit.ai.fake import FakeLLM
+from hackit.ai.gigachat import GigaChatLLM
 from hackit.db.models import FeedFailure, Hackathon
 from hackit.db.models import FeedItem as FeedRow
 from hackit.domain.pool import normalize_url
@@ -12,8 +17,10 @@ from hackit.domain.types import AIDraft, EventType, HackStatus
 from hackit.feeds import runner
 from hackit.feeds.base import FeedItem
 from hackit.feeds.runner import run_feeds
+from hackit.importer import extract
 from hackit.importer.extract import Checked, NotActionable
 from hackit.importer.fetch import ImportFailed, Page
+from tests.ai.test_providers import _giga_resp, _s
 from tests.factories import make_pool_hack, make_user
 from tests.helpers import SessionMakerSpy, msk
 
@@ -370,3 +377,58 @@ async def test_recheck_does_not_mass_archive_when_most_pages_look_dead(session, 
     for h in stubs:
         st = await session.scalar(select(Hackathon.status).where(Hackathon.id == h.id))
         assert st == HackStatus.pool
+
+
+@pytest.fixture
+def announcement_page(monkeypatch):
+    async def page(url):
+        return Page(url, "<main>Командный хакатон 05.12.2026 — 06.12.2026</main>")
+
+    monkeypatch.setattr(extract, "fetch", page)
+
+
+async def test_rate_limit_recovery_is_per_url_and_redacted(session, sm, announcement_page, caplog):
+    uid = (await make_user(session)).id
+    await session.commit()
+    marker = "PRIVATE_FIXTURE"
+    failure = RateLimitError("https://example.org", 429, marker.encode(), httpx.Headers())
+    client = SimpleNamespace(
+        achat=AsyncMock(
+            side_effect=[
+                failure,
+                _giga_resp(_ai(title="Второй").model_dump_json()),
+                _giga_resp(_ai(title="Первый").model_dump_json()),
+            ]
+        )
+    )
+    llm = GigaChatLLM(_s(), client)
+    feeds = [StubFeed("a", [_item(1), _item(2)])]
+    assert await run_feeds(sm, feeds, llm, msk(2026, 11, 1, 6), uid) == 1
+    assert list(await session.scalars(select(Hackathon.title))) == ["Второй"]
+    failure_row = await session.scalar(select(FeedFailure))
+    assert failure_row.attempts == 1 and failure_row.url == _item(1).url
+    assert marker not in failure_row.last_error and marker not in caplog.text
+    assert "429" in failure_row.last_error and "429" in caplog.text
+    assert await run_feeds(sm, feeds, llm, msk(2026, 11, 1, 12), uid) == 1
+    assert await run_feeds(sm, feeds, llm, msk(2026, 11, 1, 18), uid) == 0
+    assert sorted(await session.scalars(select(Hackathon.title))) == ["Второй", "Первый"]
+    assert client.achat.await_count == 3
+
+
+async def test_failed_url_once_per_pass_then_stops_after_three(session, sm, announcement_page):
+    uid = (await make_user(session)).id
+    await session.commit()
+    item = _item(1)
+    alias = FeedItem("b", item.url + "/?utm_source=b", item.title, None)
+    feeds = [StubFeed("a", [item]), StubFeed("b", [alias])]
+    client = SimpleNamespace(achat=AsyncMock(side_effect=httpx.ConnectError("offline")))
+    llm = GigaChatLLM(_s(), client)
+    for attempt in range(1, 4):
+        assert await run_feeds(sm, feeds, llm, msk(2026, 11, 1, attempt * 6), uid) == 0
+        assert await session.scalar(select(FeedFailure.attempts)) == attempt
+    row = await session.scalar(select(FeedRow))
+    assert row.url == item.url and row.hackathon_id is None
+    client.achat = AsyncMock(return_value=_giga_resp(_ai().model_dump_json()))
+    assert await run_feeds(sm, feeds, llm, msk(2026, 11, 2), uid) == 0
+    assert client.achat.await_count == 0
+    assert await session.scalar(select(Hackathon.id)) is None

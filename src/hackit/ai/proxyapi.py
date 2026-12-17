@@ -27,7 +27,7 @@ class ProxyApiClaude:
                 **kwargs,
             )
         except Exception as e:
-            raise AIError(f"Claude: {e}") from e
+            raise AIError.from_sdk("Claude", e) from None
         if msg.stop_reason == "refusal":
             raise AIError("Claude: отказ модели (refusal)")
         return msg
@@ -52,5 +52,5 @@ class ProxyApiClaude:
             try:
                 out = schema.model_validate(out)
             except ValidationError as e:
-                raise AIError(f"Claude: невалидный ответ: {e}") from e
+                raise AIError.from_sdk("Claude: невалидный ответ", e) from None
         return out

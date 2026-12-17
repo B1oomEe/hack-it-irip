@@ -27,6 +27,7 @@ dev = [
     "testcontainers[postgres]",
     "respx",
     "ruff",
+    "pyyaml>=6.0",
 ]
 
 [build-system]

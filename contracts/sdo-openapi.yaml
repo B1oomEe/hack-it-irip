@@ -1,0 +1,400 @@
+openapi: 3.1.0
+info:
+  title: ХАК ИТ · публичный каталог хакатонов
+  version: 1.0.0
+  description: Только чтение. Календарные даты без времени, точные сроки в МСК.
+paths:
+  /api/integration/v1/hackathons:
+    get:
+      tags:
+      - Хакатоны
+      summary: Список опубликованных хакатонов
+      description: 'Без авторизации. Поиск без учёта регистра. Неизвестные сроки — в конце при сортировке
+
+        по сроку. При совпадениях — по возрастанию id.'
+      operationId: catalog_api_integration_v1_hackathons_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 120
+          pattern: ^[^\x00]*$
+          description: Часть названия или организатора
+          default: ''
+          title: Q
+        description: Часть названия или организатора
+      - name: format
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/HackFormat'
+          - type: 'null'
+          description: Формат участия
+          title: Format
+        description: Формат участия
+      - name: sort
+        in: query
+        required: false
+        schema:
+          enum:
+          - deadline
+          - title
+          type: string
+          description: По сроку регистрации или названию
+          default: deadline
+          title: Sort
+        description: По сроку регистрации или названию
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Размер страницы
+          default: 20
+          title: Limit
+        description: Размер страницы
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Сколько записей пропустить
+          default: 0
+          title: Offset
+        description: Сколько записей пропустить
+      responses:
+        '200':
+          description: Успешный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SdoPage'
+              example:
+                items:
+                - id: 1
+                  title: Город в движении
+                  organizer: Лаборатория примеров
+                  format: online
+                  location: ''
+                  starts_on: '2031-04-04'
+                  ends_on: '2031-04-06'
+                  registration_deadline: '2031-04-01T18:00:00+03:00'
+                total: 1
+                limit: 20
+                offset: 0
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/integration/v1/hackathons/{id}:
+    get:
+      tags:
+      - Хакатоны
+      summary: Карточка опубликованного хакатона
+      description: Без авторизации. Недоступные записи неотличимы от отсутствующих.
+      operationId: card_api_integration_v1_hackathons__id__get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          description: Идентификатор из списка
+          title: Id
+        description: Идентификатор из списка
+      responses:
+        '200':
+          description: Успешный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SdoDetail'
+              example:
+                id: 1
+                title: Город в движении
+                organizer: Лаборатория примеров
+                format: online
+                location: ''
+                starts_on: '2031-04-04'
+                ends_on: '2031-04-06'
+                registration_deadline: '2031-04-01T18:00:00+03:00'
+                description: Проектируем доступный транспорт.
+                prize: ''
+                team_size: 3–5
+                website: https://example.org/city
+                cases: []
+                stages: []
+        '404':
+          description: Анонс отсутствует или недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SdoNotFound'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    HackFormat:
+      type: string
+      enum:
+      - online
+      - offline
+      - hybrid
+      title: HackFormat
+    SdoPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SdoSummary'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        limit:
+          type: integer
+          title: Limit
+        offset:
+          type: integer
+          title: Offset
+      type: object
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: SdoPage
+    SdoSummary:
+      properties:
+        id:
+          type: integer
+          title: Id
+        title:
+          type: string
+          title: Title
+        organizer:
+          type: string
+          title: Organizer
+        format:
+          anyOf:
+          - $ref: '#/components/schemas/HackFormat'
+          - type: 'null'
+        location:
+          type: string
+          title: Location
+        starts_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Starts On
+        ends_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Ends On
+        registration_deadline:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Registration Deadline
+          description: Конец регистрации по анонсу или событию, МСК. Неизвестный срок — null.
+      type: object
+      required:
+      - id
+      - title
+      - organizer
+      - format
+      - location
+      - starts_on
+      - ends_on
+      - registration_deadline
+      title: SdoSummary
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    SdoDetail:
+      properties:
+        id:
+          type: integer
+          title: Id
+        title:
+          type: string
+          title: Title
+        organizer:
+          type: string
+          title: Organizer
+        format:
+          anyOf:
+          - $ref: '#/components/schemas/HackFormat'
+          - type: 'null'
+        location:
+          type: string
+          title: Location
+        starts_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Starts On
+        ends_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Ends On
+        registration_deadline:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Registration Deadline
+          description: Конец регистрации по анонсу или событию, МСК. Неизвестный срок — null.
+        description:
+          type: string
+          title: Description
+        prize:
+          type: string
+          title: Prize
+        team_size:
+          type: string
+          title: Team Size
+        website:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Website
+        registration_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Registration Url
+        cases:
+          items:
+            $ref: '#/components/schemas/SdoCase'
+          type: array
+          title: Cases
+        stages:
+          items:
+            $ref: '#/components/schemas/SdoStage'
+          type: array
+          title: Stages
+      type: object
+      required:
+      - id
+      - title
+      - organizer
+      - format
+      - location
+      - starts_on
+      - ends_on
+      - registration_deadline
+      - description
+      - prize
+      - team_size
+      - website
+      - registration_url
+      - cases
+      - stages
+      title: SdoDetail
+    SdoCase:
+      properties:
+        title:
+          type: string
+          title: Title
+        description:
+          type: string
+          title: Description
+        track:
+          type: string
+          title: Track
+        prize:
+          type: string
+          title: Prize
+      type: object
+      required:
+      - title
+      - description
+      - track
+      - prize
+      title: SdoCase
+    SdoStage:
+      properties:
+        title:
+          type: string
+          title: Title
+        starts_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Starts On
+        ends_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Ends On
+      type: object
+      required:
+      - title
+      - starts_on
+      - ends_on
+      title: SdoStage
+    SdoNotFound:
+      properties:
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - detail
+      title: SdoNotFound

@@ -2460,6 +2460,330 @@
         "title": "RosterItem",
         "type": "object"
       },
+      "SdoCase": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "prize": {
+            "title": "Prize",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "track": {
+            "title": "Track",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "track",
+          "prize"
+        ],
+        "title": "SdoCase",
+        "type": "object"
+      },
+      "SdoDetail": {
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/SdoCase"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HackFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "organizer": {
+            "title": "Organizer",
+            "type": "string"
+          },
+          "prize": {
+            "title": "Prize",
+            "type": "string"
+          },
+          "registration_deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Конец регистрации по анонсу или событию, МСК. Неизвестный срок — null.",
+            "title": "Registration Deadline"
+          },
+          "registration_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Url"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/SdoStage"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "team_size": {
+            "title": "Team Size",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "organizer",
+          "format",
+          "location",
+          "starts_on",
+          "ends_on",
+          "registration_deadline",
+          "description",
+          "prize",
+          "team_size",
+          "website",
+          "registration_url",
+          "cases",
+          "stages"
+        ],
+        "title": "SdoDetail",
+        "type": "object"
+      },
+      "SdoNotFound": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "SdoNotFound",
+        "type": "object"
+      },
+      "SdoPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SdoSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "SdoPage",
+        "type": "object"
+      },
+      "SdoStage": {
+        "properties": {
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "starts_on",
+          "ends_on"
+        ],
+        "title": "SdoStage",
+        "type": "object"
+      },
+      "SdoSummary": {
+        "properties": {
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HackFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "organizer": {
+            "title": "Organizer",
+            "type": "string"
+          },
+          "registration_deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Конец регистрации по анонсу или событию, МСК. Неизвестный срок — null.",
+            "title": "Registration Deadline"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "organizer",
+          "format",
+          "location",
+          "starts_on",
+          "ends_on",
+          "registration_deadline"
+        ],
+        "title": "SdoSummary",
+        "type": "object"
+      },
       "SetStatusIn": {
         "properties": {
           "status": {
@@ -4194,6 +4518,205 @@
         "summary": "Import Draft",
         "tags": [
           "hackathons"
+        ]
+      }
+    },
+    "/api/integration/v1/hackathons": {
+      "get": {
+        "description": "Без авторизации. Поиск без учёта регистра. Неизвестные сроки — в конце при сортировке\nпо сроку. При совпадениях — по возрастанию id.",
+        "operationId": "catalog_api_integration_v1_hackathons_get",
+        "parameters": [
+          {
+            "description": "Часть названия или организатора",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Часть названия или организатора",
+              "maxLength": 120,
+              "pattern": "^[^\\x00]*$",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Формат участия",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/HackFormat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Формат участия",
+              "title": "Format"
+            }
+          },
+          {
+            "description": "По сроку регистрации или названию",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "deadline",
+              "description": "По сроку регистрации или названию",
+              "enum": [
+                "deadline",
+                "title"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Размер страницы",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Размер страницы",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Сколько записей пропустить",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Сколько записей пропустить",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "items": [
+                    {
+                      "ends_on": "2031-04-06",
+                      "format": "online",
+                      "id": 1,
+                      "location": "",
+                      "organizer": "Лаборатория примеров",
+                      "registration_deadline": "2031-04-01T18:00:00+03:00",
+                      "starts_on": "2031-04-04",
+                      "title": "Город в движении"
+                    }
+                  ],
+                  "limit": 20,
+                  "offset": 0,
+                  "total": 1
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SdoPage"
+                }
+              }
+            },
+            "description": "Успешный запрос"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Список опубликованных хакатонов",
+        "tags": [
+          "Хакатоны"
+        ]
+      }
+    },
+    "/api/integration/v1/hackathons/{id}": {
+      "get": {
+        "description": "Без авторизации. Недоступные записи неотличимы от отсутствующих.",
+        "operationId": "card_api_integration_v1_hackathons__id__get",
+        "parameters": [
+          {
+            "description": "Идентификатор из списка",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Идентификатор из списка",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "cases": [],
+                  "description": "Проектируем доступный транспорт.",
+                  "ends_on": "2031-04-06",
+                  "format": "online",
+                  "id": 1,
+                  "location": "",
+                  "organizer": "Лаборатория примеров",
+                  "prize": "",
+                  "registration_deadline": "2031-04-01T18:00:00+03:00",
+                  "stages": [],
+                  "starts_on": "2031-04-04",
+                  "team_size": "3–5",
+                  "title": "Город в движении",
+                  "website": "https://example.org/city"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SdoDetail"
+                }
+              }
+            },
+            "description": "Успешный запрос"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SdoNotFound"
+                }
+              }
+            },
+            "description": "Анонс отсутствует или недоступен"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Карточка опубликованного хакатона",
+        "tags": [
+          "Хакатоны"
         ]
       }
     },

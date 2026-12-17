@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 from hackit.api.app import create_docs_app
+from hackit.domain.sdo_catalog import SdoDetail, SdoPage
 
 CONTRACT = Path(__file__).resolve().parents[2] / "contracts" / "sdo-openapi.yaml"
 ROOT = "/api/integration/v1/hackathons"
@@ -21,7 +22,10 @@ def test_sdo_contract():
         assert methods == actual["paths"][path]
         responses = methods["get"]["responses"]
         assert set(responses) == ({"200", "422"} if path == ROOT else {"200", "404", "422"})
-        assert responses["200"]["content"]["application/json"]["example"]
+        model = SdoPage if path == ROOT else SdoDetail
+        model.model_validate(responses["200"]["content"]["application/json"]["example"])
+    id_schema = contract["paths"][ROOT + "/{id}"]["get"]["parameters"][0]["schema"]
+    assert (id_schema["minimum"], id_schema["maximum"]) == (1, 2147483647)
     schemas = contract["components"]["schemas"]
     used = set()
 

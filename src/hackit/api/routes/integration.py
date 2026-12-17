@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator
 
 from hackit.api.deps import NowDep, SessionDep
 from hackit.domain import sdo_catalog
@@ -21,6 +21,13 @@ _EXAMPLE = {
     "ends_on": "2031-04-06",
     "registration_deadline": "2031-04-01T18:00:00+03:00",
 }
+
+
+def _decimal(value: str) -> str:
+    # По умолчанию int в Pydantic принимает также «1.0», «1_0», «+1».
+    if not value.isascii() or not value.isdecimal():
+        raise ValueError("Ожидается целое число из цифр 0–9")
+    return value
 
 
 class SdoNotFound(BaseModel):
@@ -72,7 +79,7 @@ async def catalog(
                 "prize": "",
                 "team_size": "3–5",
                 "website": "https://example.org/city",
-                "registration_url": None,
+                "registration_url": "https://example.org/city/register",
                 "cases": [],
                 "stages": [],
             }
@@ -84,7 +91,11 @@ async def card(
     response: Response,
     s: SessionDep,
     now: NowDep,
-    id: Annotated[int, Path(ge=1, le=2147483647, description="Идентификатор из списка")],
+    id: Annotated[
+        int,
+        Path(ge=1, le=2147483647, description="Идентификатор из списка (цифры 0–9)"),
+        BeforeValidator(_decimal),
+    ],
 ) -> sdo_catalog.SdoDetail:
     """Без авторизации. Недоступные записи неотличимы от отсутствующих."""
     result = await sdo_catalog.detail(s, now, id)

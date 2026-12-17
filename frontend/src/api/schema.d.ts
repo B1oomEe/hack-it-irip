@@ -2726,7 +2726,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Идентификатор из списка */
+                /** @description Идентификатор из списка (цифры 0–9) */
                 id: number;
             };
             cookie?: never;
@@ -2750,6 +2750,7 @@ export interface operations {
                      *       "organizer": "Лаборатория примеров",
                      *       "prize": "",
                      *       "registration_deadline": "2031-04-01T18:00:00+03:00",
+                     *       "registration_url": "https://example.org/city/register",
                      *       "stages": [],
                      *       "starts_on": "2031-04-04",
                      *       "team_size": "3–5",

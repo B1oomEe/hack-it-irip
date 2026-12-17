@@ -109,9 +109,9 @@ paths:
           type: integer
           maximum: 2147483647
           minimum: 1
-          description: Идентификатор из списка
+          description: Идентификатор из списка (цифры 0–9)
           title: Id
-        description: Идентификатор из списка
+        description: Идентификатор из списка (цифры 0–9)
       responses:
         '200':
           description: Успешный запрос
@@ -132,6 +132,7 @@ paths:
                 prize: ''
                 team_size: 3–5
                 website: https://example.org/city
+                registration_url: https://example.org/city/register
                 cases: []
                 stages: []
         '404':

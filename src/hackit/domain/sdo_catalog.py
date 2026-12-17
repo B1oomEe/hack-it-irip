@@ -3,9 +3,9 @@
 import re
 from datetime import date, datetime
 from typing import Literal
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
-from pydantic import BaseModel, Field, HttpUrl, ValidationError, field_validator
+from pydantic import BaseModel, Field, HttpUrl, field_validator
 from sqlalchemy import func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -68,18 +68,23 @@ class SdoPage(BaseModel):
 # Не публикуем параметры, фрагменты, ссылки с учётными данными, адреса локальной
 # сети или пути авторизации. Не переходим по ссылке и не разрешаем DNS.
 _PRIVATE_PATH = re.compile(
-    r"(?:^|[/._-])(?:invite|private|access|auth|token|key|secret|password|session|signature)"
-    r"(?:$|[/._-])",
+    r"(?:^|[/._-])(?:invite|joinchat|private|access|auth|token|key|secret|password|session|"
+    r"signature|apikey|authtoken|accesstoken|oauth|login|jwt)(?:$|[/._-])"
+    r"|/eyJ[\w-]*\.[\w-]+\.[\w-]+|[a-z0-9_]{32,}",
     re.I,
 )
 
 
 def _public_link(raw: str) -> str | None:
-    if not raw or any(c.isspace() or c in "\\@" or ord(c) < 32 for c in raw):
+    if not raw or not re.match(r"^https?://[^/]", raw, re.I):
+        return None
+    if any(c.isspace() or c in "\\@" or ord(c) < 32 for c in raw):
         return None
     try:
         url = HttpUrl(raw)
-    except ValidationError:
+        # Проверяем исходный путь до нормализации HttpUrl (в частности, до свёртки ../).
+        path = unquote(urlsplit(raw).path)
+    except ValueError:
         return None
     host = (url.host or "").rstrip(".")
     if not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*", host):
@@ -88,7 +93,8 @@ def _public_link(raw: str) -> str | None:
         return None
     if url.query is not None or url.fragment is not None or url.username or url.password:
         return None
-    path = unquote(url.path or "")
+    if ".." in path.split("/") or registration.is_aggregator(raw):
+        return None
     if not re.fullmatch(r"[/\w.~-]*", path) or _PRIVATE_PATH.search(path):
         return None
     return raw

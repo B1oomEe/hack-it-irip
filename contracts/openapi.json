@@ -4653,12 +4653,12 @@
         "operationId": "card_api_integration_v1_hackathons__id__get",
         "parameters": [
           {
-            "description": "Идентификатор из списка",
+            "description": "Идентификатор из списка (цифры 0–9)",
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
-              "description": "Идентификатор из списка",
+              "description": "Идентификатор из списка (цифры 0–9)",
               "maximum": 2147483647,
               "minimum": 1,
               "title": "Id",
@@ -4680,6 +4680,7 @@
                   "organizer": "Лаборатория примеров",
                   "prize": "",
                   "registration_deadline": "2031-04-01T18:00:00+03:00",
+                  "registration_url": "https://example.org/city/register",
                   "stages": [],
                   "starts_on": "2031-04-04",
                   "team_size": "3–5",

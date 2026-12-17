@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Training } from './Training'
 import type { Detail } from './api'
 import { deadline, period, venue } from './display'
 
@@ -64,7 +65,7 @@ export function Event({ event }: { event: Detail }) {
       <button aria-pressed={!example} onClick={() => setExample(false)}>Хакатон</button>
       <button aria-pressed={example} onClick={() => setExample(true)}>Учебный пример</button>
     </nav>
-    {example ? <p>Локальная демонстрация. Реальные действия команды доступны в Telegram.</p>
+    {example ? <Training id={event.id} />
       : <Sections event={event} />}
   </>
 }

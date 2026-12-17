@@ -89,7 +89,7 @@ export function Catalog({ onOpen, onReady }: { onOpen: (id: number) => void, onR
     setParams(next)
   }
   function applyFilters(patch: Record<string, string> = {}) {
-    update({ q: input.current.value.trim(), ...patch })
+    update({ q: input.current?.value.trim() ?? q, ...patch })
   }
   const formatSelect = <select aria-label="Формат" value={format} onChange={e => applyFilters({ format: e.target.value })}>
     <option value="">Все форматы</option>

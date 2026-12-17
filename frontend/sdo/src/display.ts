@@ -44,11 +44,13 @@ function formatLabel(format: Summary['format']) {
 }
 
 export function listVenue({ format, location }: Pick<Summary, 'format' | 'location'>) {
-  // В location может быть и название площадки. Без явного «г.» не принимаем
-  // произвольное первое слово за город.
-  const first = location.split(/[,;\n]/, 1)[0].trim()
-  const city = /^(?:[Гг]\.|[Гг]ород\s)\s*([А-ЯЁ][а-яё-]+(?:[ -][А-ЯЁ][а-яё-]+)*)$/.exec(first)?.[1]
-    ?? (/^(Москва|Санкт-Петербург)$/.test(first) ? first : null)
+  // location — свободный текст. Не принимаем первое слово адреса или название
+  // площадки за город. Уточнение «г.» может стоять и после страны/региона.
+  const parts = location.split(/[,;\n]/).map(part => part.trim())
+  const marked = /^(?:[Гг]\.|[Гг]ород\s)\s*([А-ЯЁ][а-яё-]+(?:[ -][А-ЯЁ][а-яё-]+)*)$/
+  const cities = parts.map(part => marked.exec(part)?.[1]).filter(Boolean)
+  if (!cities.length && /^(Москва|Санкт-Петербург)$/.test(parts[0])) cities.push(parts[0])
+  const city = cities.length === 1 ? cities[0] : null
   return [formatLabel(format), city].filter(Boolean).join(', ')
 }
 

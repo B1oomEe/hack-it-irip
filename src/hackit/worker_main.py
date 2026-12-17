@@ -3,7 +3,7 @@
 
 Тик (`tick`): `plan_actions` → `plan_milestones` → `plan_summaries` → `archive_expired`
 (хаки с прошедшей регистрацией — в архив) → `imports_cleanup` (задачи разбора ссылок старше
-суток) → `briefs` → `drain`. Шаги-планировщики кладутся в `planners` как есть — функции
+суток) → `drain` → `briefs` → `drain` для новых сообщений. Планировщики — функции
 `(s, now)`, без лямбд.
 Каждая часть — в своей сессии и транзакции (`briefs` — досье хаков на ревью — сама
 открывает короткие сессии: ИИ идёт без открытой транзакции); планирование
@@ -51,8 +51,8 @@ TICK_SECONDS = 60.0
 
 async def _part(
     name: str, sessionmaker: SessionMaker, fn: Callable[[AsyncSession], Awaitable[Any]]
-) -> None:
-    """Одна часть тика в своей транзакции: commit при успехе, иначе лог и rollback."""
+) -> bool:
+    """Часть тика в своей транзакции. True после commit, иначе лог и rollback."""
     try:
         async with sessionmaker() as s:
             try:
@@ -63,8 +63,10 @@ async def _part(
                 raise
         if result:
             log.info("%s: %s", name, result)
+        return True
     except Exception:
         log.exception("%s упал", name)
+        return False
 
 
 async def _part_free(name: str, fn: Callable[[], Awaitable[Any]]) -> None:
@@ -96,12 +98,24 @@ async def tick(
     )
     for name, planner in planners:
         await _part(name, sessionmaker, lambda s, p=planner: p(s, now))
+
+    # Уже готовые напоминания не должны ждать ИИ. Сохраняем доставку новых
+    # анонсов в том же тике, но не возобновляем прерванную пачку Telegram.
+    paused = asyncio.Event()
+
+    async def send_due(s: AsyncSession) -> int:
+        return await drain(s, sender, now, should_stop=should_stop, on_retry_after=paused.set)
+
+    drained = await _part("drain", sessionmaker, send_due)
     if llm is not None and superadmin_tg_id is not None:
+        if should_stop is not None and should_stop():
+            return
         await _part_free(
             "briefs",
             lambda: generate_pending(sessionmaker, llm, now, superadmin_tg_id=superadmin_tg_id),
         )
-    await _part("drain", sessionmaker, lambda s: drain(s, sender, now, should_stop=should_stop))
+        if drained and not paused.is_set():
+            await _part("drain", sessionmaker, send_due)
 
 
 async def feeds_once(

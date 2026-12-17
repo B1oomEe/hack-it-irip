@@ -303,6 +303,7 @@ async def drain(
     stale_check: StaleCheck | None = is_stale,
     *,
     should_stop: Callable[[], bool] | None = None,
+    on_retry_after: Callable[[], None] | None = None,
 ) -> int:
     """Отправляет due-строки outbox. Возвращает число отправленных. Коммитит по сообщению.
 
@@ -313,6 +314,7 @@ async def drain(
     -> строка `failed` навсегда с текстом ошибки, очередь идёт дальше (R35).
     `should_stop()` проверяется перед каждой строкой: True -> выходим, остаток очереди
     ждёт следующего запуска (остановка воркера по SIGTERM).
+    `on_retry_after` сообщает воркеру, что до следующего тика пачку продолжать нельзя.
     R39: строка с `payload["after"]` ждёт свою зависимость (см. `_dependency`); пост,
     упавший навсегда, порождает DM капитану `postfail:{draft_id}`; баннер, не принятый
     Telegram, один раз заменяется текстом.
@@ -363,6 +365,8 @@ async def drain(
         except RetryAfter as e:
             row.send_after = now + timedelta(seconds=e.seconds)
             await s.commit()
+            if on_retry_after is not None:
+                on_retry_after()
             break
         except Blocked as e:
             await outbox.mark_failed(s, row_id, str(e), permanent=True, now=now)

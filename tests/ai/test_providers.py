@@ -1,16 +1,22 @@
+import asyncio
 import base64
+import json
 import os
+import traceback
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
-from pydantic import BaseModel
+from gigachat.exceptions import RateLimitError
+from pydantic import BaseModel, ValidationError
 
 from hackit.ai.factory import make_image, make_llm
 from hackit.ai.gigachat import GigaChatImage, GigaChatLLM
 from hackit.ai.provider import AIError
 from hackit.ai.proxyapi import ProxyApiClaude
 from hackit.config import Settings
+from hackit.domain.types import AIDraft, BriefAI, HackathonDraft
 
 _REQ = dict(
     bot_token="t",
@@ -117,3 +123,104 @@ async def test_live_extract_smoke():
     )
     r = await llm.structured(system="Извлеки название.", user="Хакатон «Весна»", schema=Out)
     assert r.title
+
+
+_ANNOUNCEMENT = {
+    "title": "Хакатон",
+    "starts_on": "2026-12-20",
+    "ends_on": "2026-12-21",
+    "event_type": "hackathon",
+    "team_participation": True,
+}
+
+
+@pytest.mark.parametrize("team_size", [None, "3–5"])
+async def test_null_optional_ai_text_needs_no_second_request(team_size):
+    data = {
+        **_ANNOUNCEMENT,
+        "prize": None,
+        "team_size": team_size,
+        "cases": [{"title": "Кейс", "prize": None}],
+    }
+    client = SimpleNamespace(achat=AsyncMock(return_value=_giga_resp(json.dumps(data))))
+    draft = await GigaChatLLM(_s(), client).structured(system="s", user="u", schema=AIDraft)
+    assert (draft.prize, draft.team_size) == ("", team_size or "")
+    assert draft.cases[0].prize is None
+    assert client.achat.await_count == 1
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"prize": 0},
+        {"team_size": False},
+        {"team_size": []},
+        {"title": None},
+        {"starts_on": None},
+        {"ends_on": None},
+        {"cases": [{"title": "Кейс", "prize": 0}]},
+    ],
+)
+def test_ai_draft_keeps_validation(bad):
+    with pytest.raises(ValidationError):
+        AIDraft.model_validate({**_ANNOUNCEMENT, **bad})
+
+
+@pytest.mark.parametrize("field", ["prize", "team_size"])
+def test_form_still_rejects_null_text(field):
+    with pytest.raises(ValidationError):
+        HackathonDraft.model_validate({**_ANNOUNCEMENT, field: None})
+
+
+async def test_shared_gigachat_serializes_feed_and_brief():
+    busy = False
+
+    async def chat(payload):
+        nonlocal busy
+        if busy:
+            raise RateLimitError("https://example.org", 429, b"busy", None)
+        busy = True
+        try:
+            await asyncio.sleep(0)  # вторая задача успевает запросить модель
+            if payload["messages"][-1]["content"] == "лента":
+                return _giga_resp(json.dumps(_ANNOUNCEMENT))
+            return _giga_resp(
+                '{"summary":"Хак","audience":"Всем","verdict":"maybe","verdict_reason":"Идея"}'
+            )
+        finally:
+            busy = False
+
+    llm = GigaChatLLM(_s(), SimpleNamespace(achat=chat))
+    draft, brief = await asyncio.gather(
+        llm.structured(system="s", user="лента", schema=AIDraft),
+        llm.structured(system="s", user="досье", schema=BriefAI),
+    )
+    assert draft.title == "Хакатон" and brief.verdict == "maybe"
+
+
+@pytest.mark.parametrize("stage", ["chat", "json", "download", "proxy", "proxy_json"])
+async def test_provider_error_does_not_expose_input_or_sdk_details(stage):
+    marker = "PRIVATE_FIXTURE"
+    client = MagicMock()
+    error = httpx.ConnectError(marker)
+    client.achat = AsyncMock(side_effect=error)
+    with pytest.raises(AIError) as caught:
+        if stage == "chat":
+            await GigaChatLLM(_s(), client).text(system="s", user="u")
+        elif stage == "json":
+            client.achat = AsyncMock(return_value=_giga_resp(marker))
+            await GigaChatLLM(_s(), client).structured(system="s", user="u", schema=Out)
+        elif stage == "download":
+            client.achat = AsyncMock(return_value=_giga_resp('<img src="file"/>'))
+            client.aget_image = AsyncMock(side_effect=error)
+            await GigaChatImage(_s(), client).image("тема")
+        elif stage == "proxy":
+            client.messages.create = AsyncMock(side_effect=error)
+            await ProxyApiClaude(_s(), client).text(system="s", user="u")
+        else:
+            msg = SimpleNamespace(stop_reason="end_turn", parsed_output={"title": [marker]})
+            client.messages.parse = AsyncMock(return_value=msg)
+            await ProxyApiClaude(_s(), client).structured(system="s", user="u", schema=Out)
+    assert marker not in "".join(traceback.format_exception(caught.value))
+    if stage in ("chat", "download", "proxy"):
+        assert "ConnectError" in str(caught.value)

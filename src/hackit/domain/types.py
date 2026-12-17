@@ -217,6 +217,12 @@ class AIDraft(HackathonDraft):
         "false — только лично или участия нет вовсе"
     )
 
+    @field_validator("prize", "team_size", mode="before")
+    @classmethod
+    def _optional_text(cls, value: Any) -> Any:
+        # Только в ответе ИИ явный null равнозначен пропущенному полю.
+        return "" if value is None else value
+
 
 @dataclass(frozen=True)
 class MyAction:

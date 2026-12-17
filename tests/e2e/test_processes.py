@@ -518,3 +518,65 @@ def test_telegram_mode_validated(settings):
     assert Settings(**{**data, "_env_file": None}).telegram_mode == "webhook"
     with pytest.raises(ValidationError):
         Settings(**{**data, "telegram_mode": "longpoll", "_env_file": None})
+
+
+async def test_slow_brief_does_not_hold_due_reminder(session, sessionmaker):
+    from hackit.ai.provider import AIError
+    from hackit.domain.types import HackStatus
+    from tests.factories import make_pool_hack
+
+    cap, _, _ = await _setup(session, [_personal()])
+    await make_pool_hack(session, stages=[], status=HackStatus.review)
+    started, release = asyncio.Event(), asyncio.Event()
+
+    class SlowLLM:
+        async def structured(self, **kwargs):
+            started.set()
+            await release.wait()
+            raise AIError("таймаут ИИ")
+
+    sender = FakeSender()
+    task = asyncio.create_task(
+        tick(sessionmaker, sender, T0, llm=SlowLLM(), superadmin_tg_id=SUPERADMIN_TG_ID)
+    )
+    try:
+        await asyncio.wait_for(started.wait(), 3)
+        assert [chat for chat, _ in sender.messages] == [cap.tg_id]
+        assert await session.scalar(select(Outbox.status)) == OutboxStatus.sent
+    finally:
+        release.set()
+        await asyncio.wait_for(task, 3)
+    await tick(sessionmaker, sender, T0)
+    assert len(sender.messages) == 1
+
+
+async def test_tick_does_not_resume_batch_after_retry_after(session, sessionmaker, fake_llm):
+    from datetime import timedelta
+
+    from hackit.notify.outbox import enqueue
+    from hackit.notify.sender import RetryAfter
+
+    class Throttled(FakeSender):
+        async def send_message(self, chat_id, msg):
+            if chat_id == 1:
+                raise RetryAfter(30)
+            return await super().send_message(chat_id, msg)
+
+    for n in (1, 2):
+        await enqueue(
+            session,
+            dedup_key=f"test:{n}",
+            chat_id=n,
+            method="message",
+            payload={"text": "Напоминание"},
+            send_after=NOW,
+        )
+    sender = Throttled()
+    await tick(sessionmaker, sender, NOW, llm=fake_llm, superadmin_tg_id=SUPERADMIN_TG_ID)
+    assert sender.messages == []
+    rows = (await session.scalars(select(Outbox).order_by(Outbox.id))).all()
+    assert [r.send_after for r in rows] == [NOW + timedelta(seconds=30), NOW]
+    assert all(r.status == OutboxStatus.pending and r.attempts == 0 for r in rows)
+    healthy = FakeSender()
+    await tick(sessionmaker, healthy, NOW + timedelta(minutes=1))
+    assert [chat for chat, _ in healthy.messages] == [2, 1]

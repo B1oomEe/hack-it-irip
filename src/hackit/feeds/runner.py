@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from hackit.ai.provider import LLM
+from hackit.ai.provider import LLM, AIError
 from hackit.clock import to_msk
 from hackit.db.models import FeedFailure, Hackathon, User
 from hackit.db.models import FeedItem as FeedRow
@@ -71,6 +71,7 @@ async def run_feeds(
     actor = Actor(superadmin_user_id, True)
     today = to_msk(now).date()
     submitted = attempted = 0
+    seen: set[str] = set()
     for feed in feeds:
         if attempted >= MAX_NEW_PER_RUN:
             break
@@ -86,10 +87,16 @@ async def run_feeds(
                 log.info("ленты: лимит %s новых записей за проход", MAX_NEW_PER_RUN)
                 break
             try:
-                result = await _item(sessionmaker, item, llm, now, actor, superadmin_tg_id)
-            except Exception:
+                # При сбое в БД ещё нет FeedItem. Дубль в другой ленте не должен
+                # тратить следующую попытку того же URL в этом проходе.
+                url = normalize_url(item.url)
+                if url in seen:
+                    continue
+                seen.add(url)
+                result = await _item(sessionmaker, item, url, llm, now, actor, superadmin_tg_id)
+            except Exception as e:
                 attempted += 1
-                log.exception("запись %s (%s) не обработана", item.url, item.source)
+                log.error("запись %s (%s) не обработана: %s", attempted, item.source, _failure(e))
                 continue
             if result is not None:
                 attempted += 1
@@ -97,9 +104,18 @@ async def run_feeds(
     return submitted
 
 
+def _failure(error: Exception) -> str:
+    """Без текста исключений и адресов: они могут содержать данные запроса."""
+    cause = error.__cause__ or error
+    if isinstance(cause, AIError):
+        return f"ИИ: {cause.kind}"
+    return type(cause).__name__
+
+
 async def _item(
     sessionmaker: SessionMaker,
     item: FeedItem,
+    url: str,
     llm: LLM,
     now: datetime,
     actor: Actor,
@@ -107,7 +123,6 @@ async def _item(
 ) -> bool | None:
     """Одна запись ленты. None — уже известна (extract не звали), True — подана, False —
     не подана (уже в пуле/ревью или регистрация по черновику закрыта)."""
-    url = normalize_url(item.url)
     async with sessionmaker() as s:
         if await s.scalar(select(FeedRow.id).where(FeedRow.url == url)):
             return None
@@ -231,7 +246,7 @@ async def _record_failure(
     """+1 неудача extract; на `MAX_EXTRACT_FAILURES`-й — FeedItem без хака (стоп повторам)."""
     async with sessionmaker() as s:
         try:
-            stmt = insert(FeedFailure).values(url=url, attempts=1, last_error=repr(error)[:500])
+            stmt = insert(FeedFailure).values(url=url, attempts=1, last_error=_failure(error)[:500])
             stmt = stmt.on_conflict_do_update(
                 index_elements=[FeedFailure.url],
                 set_={
@@ -242,7 +257,7 @@ async def _record_failure(
             ).returning(FeedFailure.attempts)
             attempts = (await s.execute(stmt)).scalar_one()
             if attempts >= MAX_EXTRACT_FAILURES:
-                log.warning("запись %s не разобралась %s раз — больше не пробуем", url, attempts)
+                log.warning("запись (%s): %s неудач — больше не пробуем", item.source, attempts)
                 s.add(FeedRow(source=item.source, url=url, title=item.title, hackathon_id=None))
             await s.commit()
         except Exception:

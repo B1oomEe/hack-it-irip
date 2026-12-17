@@ -1,7 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { catalog, read, type Page } from './api'
-import { deadline, venue } from './display'
+import { catalog, read, type Page, type Summary } from './api'
+import { deadline, listVenue, period } from './display'
+
+const mobile = window.matchMedia?.('(max-width: 640px)')
+function subscribe(listener: () => void) {
+  mobile?.addEventListener('change', listener)
+  return () => mobile?.removeEventListener('change', listener)
+}
 
 const size = 20
 const palettes = [
@@ -26,10 +33,41 @@ function Cover({ id }: { id: number }) {
   </svg>
 }
 
-export function Catalog() {
+function Listing({ event, search, onOpen }: { event: Summary, search: string, onOpen: () => void }) {
+  const due = deadline(event.registration_deadline)
+  return <li>
+    <Cover id={event.id} />
+    <div className="listing">
+      <Link id={`event-${event.id}`} to={`/${event.id}${search}`} onClick={e => {
+        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onOpen()
+      }}>{event.title}</Link>
+      <div className="facts">
+        <div className="meta">
+          {event.organizer.trim() && <span className="organizer">{event.organizer}</span>}
+          <span>{listVenue(event)}</span>
+        </div>
+        <span className="deadline">{due
+          ? <>Регистрация до <strong>{due}</strong></>
+          : 'Срок регистрации не указан'}</span>
+        <span className="period">
+          {event.starts_on && event.ends_on && <span>Проведение: </span>}
+          {period(event)}
+        </span>
+      </div>
+    </div>
+  </li>
+}
+
+export function Catalog({ onOpen, onReady }: { onOpen: (id: number) => void, onReady: () => void }) {
+  const searchFirst = useSyncExternalStore(subscribe, () => mobile?.matches)
   const { search } = useLocation()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
+  const input = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    // Включая сброс и переходы по истории с тем же q и другим фильтром.
+    if (input.current) input.current.value = q
+  }, [q, search])
   const format = params.get('format') ?? ''
   const sort = params.get('sort') ?? 'deadline'
   const offset = Number(params.get('offset')) || 0
@@ -39,6 +77,10 @@ export function Catalog() {
   const { data, isPending, isFetching, isError, refetch } = useQuery({
     queryKey: ['catalog', url], queryFn: ({ signal }) => read<Page>(url, signal),
   })
+  useEffect(() => {
+    if (!isPending) onReady()
+  }, [isPending, onReady])
+
   const filtered = Boolean(q || format || offset)
   function update(patch: Record<string, string>) {
     const next = new URLSearchParams({ q, format, sort, ...patch })
@@ -46,6 +88,14 @@ export function Catalog() {
     if (!next.get('format')) next.delete('format')
     setParams(next)
   }
+  function applyFilters(patch: Record<string, string> = {}) {
+    update({ q: input.current.value.trim(), ...patch })
+  }
+  const formatSelect = <select aria-label="Формат" value={format} onChange={e => applyFilters({ format: e.target.value })}>
+    <option value="">Все форматы</option>
+    <option value="online">Онлайн</option><option value="offline">Офлайн</option>
+    <option value="hybrid">Гибрид</option>
+  </select>
   return <main tabIndex={-1}>
     <h1>Хакатоны</h1>
     <div className="heading">
@@ -54,22 +104,19 @@ export function Catalog() {
     </div>
     <form className="filters" role="search" onSubmit={e => {
       e.preventDefault()
-      update({ q: String(new FormData(e.currentTarget).get('q')).trim() })
+      applyFilters()
     }}>
-      <select aria-label="Формат" value={format} onChange={e => update({ format: e.target.value })}>
-        <option value="">Все форматы</option>
-        <option value="online">Онлайн</option><option value="offline">Офлайн</option>
-        <option value="hybrid">Гибрид</option>
-      </select>
+      {!searchFirst && formatSelect}
       <div className="search">
-        <input key={q} type="search" name="q" maxLength={120} defaultValue={q} placeholder="Поиск" aria-label="Название или организатор" />
+        <input ref={input} type="search" name="q" maxLength={120} placeholder="Поиск" aria-label="Название или организатор" />
         <button aria-label="Найти">
           <svg width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="8" cy="8" r="5.5" /><path d="m12 12 5 5" />
           </svg>
         </button>
       </div>
-      <select aria-label="Сортировка" value={sort} onChange={e => update({ sort: e.target.value })}>
+      {searchFirst && formatSelect}
+      <select aria-label="Сортировка" value={sort} onChange={e => applyFilters({ sort: e.target.value })}>
         <option value="deadline">По сроку регистрации</option><option value="title">По названию</option>
       </select>
       {(filtered || sort !== 'deadline') && <button type="button" className="quiet" onClick={() => setParams({})}>Сбросить фильтры</button>}
@@ -80,14 +127,7 @@ export function Catalog() {
         {!data.items.length ? <p role="status">{data.total ? 'На этой странице больше нет анонсов'
           : filtered ? 'По вашему запросу ничего не найдено' : 'Опубликованных хакатонов пока нет'}</p>
           : <ul className="results">
-            {data.items.map(event => <li key={event.id}>
-              <Cover id={event.id} />
-              <div>
-                <Link to={`/${event.id}${search}`}>{event.title}</Link>
-                <div>{event.organizer || 'Организатор не указан'}</div>
-                <span>{venue(event)} · {deadline(event)}</span>
-              </div>
-            </li>)}
+            {data.items.map(event => <Listing key={event.id} event={event} search={search} onOpen={() => onOpen(event.id)} />)}
           </ul>}
         <nav className="pager" aria-label="Страницы">
           <span>Всего: {data.total}</span>

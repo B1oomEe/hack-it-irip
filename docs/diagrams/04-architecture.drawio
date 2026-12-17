@@ -141,19 +141,19 @@
         <mxCell id="item3" value="ХАК ИТ" parent="1" vertex="1" style="text;html=0;verticalAlign=middle;align=center;fontFamily=Onest;fillColor=none;strokeColor=none;spacing=0;fontSize=32.1;fontStyle=1;fontColor=#111317;whiteSpace=nowrap;">
           <mxGeometry x="82.2" y="150.47" width="125.45" height="39.16" as="geometry" />
         </mxCell>
-        <mxCell id="client" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;Веб-интерфейс&lt;/b&gt;&lt;br&gt;Mini App, демо,&lt;br&gt;макет СДО" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#FFFFFF;strokeColor=#79818C;strokeWidth=2;spacing=0;">
+        <mxCell id="client" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;Интерфейс · React&lt;/b&gt;&lt;br&gt;Mini App, демо,&lt;br&gt;макет СДО" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#FFFFFF;strokeColor=#79818C;strokeWidth=2;spacing=0;">
           <mxGeometry x="87" y="234" width="372" height="150" as="geometry" />
         </mxCell>
         <mxCell id="web" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;Caddy&lt;/b&gt;&lt;br&gt;Файлы приложения&lt;br&gt;и запросы к API" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#FFFFFF;strokeColor=#79818C;strokeWidth=2;spacing=0;">
           <mxGeometry x="612" y="234" width="384" height="150" as="geometry" />
         </mxCell>
-        <mxCell id="api" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;Сервер и бот&lt;/b&gt;&lt;br&gt;Права и материалы,&lt;br&gt;API каталога" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#FFFFFF;strokeColor=#79818C;strokeWidth=2;spacing=0;">
+        <mxCell id="api" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;FastAPI и aiogram&lt;/b&gt;&lt;br&gt;Сервер и бот: права,&lt;br&gt;ссылки, каталог" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#FFFFFF;strokeColor=#79818C;strokeWidth=2;spacing=0;">
           <mxGeometry x="612" y="450" width="384" height="174" as="geometry" />
         </mxCell>
         <mxCell id="db" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;PostgreSQL 16&lt;/b&gt;&lt;br&gt;Команды, кейсы,&lt;br&gt;ссылки и очередь&lt;br&gt;уведомлений" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#FFFFFF;strokeColor=#79818C;strokeWidth=2;spacing=0;">
           <mxGeometry x="87" y="582" width="372" height="189" as="geometry" />
         </mxCell>
-        <mxCell id="worker" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;Фоновый процесс&lt;/b&gt;&lt;br&gt;Импорт, рассылка,&lt;br&gt;напоминания" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#FFFFFF;strokeColor=#79818C;strokeWidth=2;spacing=0;">
+        <mxCell id="worker" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;Фоновый процесс&lt;/b&gt;&lt;br&gt;Python: импорт&lt;br&gt;и напоминания" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#FFFFFF;strokeColor=#79818C;strokeWidth=2;spacing=0;">
           <mxGeometry x="612" y="765" width="384" height="162" as="geometry" />
         </mxCell>
         <mxCell id="file" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;Хостинг файлов&lt;/b&gt;&lt;br&gt;Страница файла" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#E5E8ED;strokeColor=#79818C;strokeWidth=2;spacing=0;">
@@ -183,7 +183,7 @@
         <mxCell id="item17" value="Браузер · HTTP(S)" parent="1" vertex="1" style="text;html=0;verticalAlign=middle;align=center;fontFamily=Onest;fillColor=none;strokeColor=none;spacing=0;fontSize=29.7;fontStyle=0;fontColor=#50565D;whiteSpace=nowrap;">
           <mxGeometry x="645.56" y="152.68" width="268.88" height="36.23" as="geometry" />
         </mxCell>
-        <mxCell id="demo" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;База демо&lt;/b&gt;&lt;br&gt;Отдельный PostgreSQL" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#E5E8ED;strokeColor=#79818C;strokeWidth=2;spacing=0;">
+        <mxCell id="demo" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;База демо&lt;/b&gt;&lt;br&gt;PostgreSQL 16" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#E5E8ED;strokeColor=#79818C;strokeWidth=2;spacing=0;">
           <mxGeometry x="87" y="396" width="372" height="117" as="geometry" />
         </mxCell>
         <mxCell id="item19" value="SQL" parent="1" vertex="1" style="text;html=0;verticalAlign=middle;align=center;fontFamily=Onest;fillColor=none;strokeColor=none;spacing=0;fontSize=29.7;fontStyle=0;fontColor=#50565D;whiteSpace=nowrap;">
@@ -384,8 +384,8 @@
         <mxCell id="e0" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;Telegram&lt;/b&gt;" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#E5E8ED;strokeColor=#79818C;strokeWidth=2;spacing=0;">
           <mxGeometry x="1251" y="129" width="348" height="120" as="geometry" />
         </mxCell>
-        <mxCell id="item4" value="Запрос обновлений · long polling" parent="1" vertex="1" style="text;html=0;verticalAlign=middle;align=center;fontFamily=Onest;fillColor=none;strokeColor=none;spacing=0;fontSize=30;fontStyle=0;fontColor=#111317;whiteSpace=nowrap;">
-          <mxGeometry x="591.25" y="132.0" width="479.49" height="36.6" as="geometry" />
+        <mxCell id="item4" value="Опрос Bot API и ответы на команды" parent="1" vertex="1" style="text;html=0;verticalAlign=middle;align=center;fontFamily=Onest;fillColor=none;strokeColor=none;spacing=0;fontSize=30;fontStyle=0;fontColor=#111317;whiteSpace=nowrap;">
+          <mxGeometry x="569.22" y="132.0" width="523.56" height="36.6" as="geometry" />
         </mxCell>
         <mxCell id="item5" value="Команды, сообщения и данные отправителя" parent="1" vertex="1" style="text;html=0;verticalAlign=middle;align=center;fontFamily=Onest;fillColor=none;strokeColor=none;spacing=0;fontSize=30;fontStyle=0;fontColor=#50565D;whiteSpace=nowrap;">
           <mxGeometry x="507.47" y="213.9" width="647.07" height="36.6" as="geometry" />
@@ -420,11 +420,11 @@
         <mxCell id="e3" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;GigaChat&lt;/b&gt;" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#E5E8ED;strokeColor=#79818C;strokeWidth=2;spacing=0;">
           <mxGeometry x="1251" y="534" width="348" height="120" as="geometry" />
         </mxCell>
-        <mxCell id="item16" value="Текст и ссылки анонса, кейсы, название команды" parent="1" vertex="1" style="text;html=0;verticalAlign=middle;align=center;fontFamily=Onest;fillColor=none;strokeColor=none;spacing=0;fontSize=30;fontStyle=0;fontColor=#111317;whiteSpace=nowrap;">
-          <mxGeometry x="468.08" y="537.0" width="725.85" height="36.6" as="geometry" />
+        <mxCell id="item16" value="Анонс, ссылки, сроки, кейсы, название команды" parent="1" vertex="1" style="text;html=0;verticalAlign=middle;align=center;fontFamily=Onest;fillColor=none;strokeColor=none;spacing=0;fontSize=30;fontStyle=0;fontColor=#111317;whiteSpace=nowrap;">
+          <mxGeometry x="477.08" y="537.0" width="707.85" height="36.6" as="geometry" />
         </mxCell>
-        <mxCell id="item17" value="Описание, текст поста или обложка" parent="1" vertex="1" style="text;html=0;verticalAlign=middle;align=center;fontFamily=Onest;fillColor=none;strokeColor=none;spacing=0;fontSize=30;fontStyle=0;fontColor=#50565D;whiteSpace=nowrap;">
-          <mxGeometry x="566.09" y="618.9" width="529.83" height="36.6" as="geometry" />
+        <mxCell id="item17" value="Карточка, досье, текст поста или обложка" parent="1" vertex="1" style="text;html=0;verticalAlign=middle;align=center;fontFamily=Onest;fillColor=none;strokeColor=none;spacing=0;fontSize=30;fontStyle=0;fontColor=#50565D;whiteSpace=nowrap;">
+          <mxGeometry x="520.58" y="618.9" width="620.85" height="36.6" as="geometry" />
         </mxCell>
         <mxCell id="p4" value="&lt;b style=&quot;font-size:31.5px;&quot;&gt;Браузер участника&lt;/b&gt;" parent="1" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Onest;fontSize=30.15;fontColor=#111317;fillColor=#FFFFFF;strokeColor=#79818C;strokeWidth=2;spacing=0;">
           <mxGeometry x="54" y="669" width="357" height="120" as="geometry" />

@@ -1,0 +1,50 @@
+{
+  "msk": "2026-12-17T14:04:54+03:00",
+  "endpoint": "https://irip.bloomee.ru/api/integration/v1/hackathons?limit=100",
+  "total": 6,
+  "complete": 6,
+  "rows": [
+    {
+      "id": 3,
+      "title": "Оттиск CTF",
+      "starts_on": "2026-12-19",
+      "ends_on": "2026-12-19",
+      "registration_deadline": "2026-12-18T23:59:00+03:00"
+    },
+    {
+      "id": 4,
+      "title": "New Year CSF CTF",
+      "starts_on": "2026-12-20",
+      "ends_on": "2026-12-20",
+      "registration_deadline": "2026-12-19T12:00:00+03:00"
+    },
+    {
+      "id": 5,
+      "title": "Tech Arena Arts & Design 2026",
+      "starts_on": "2026-12-20",
+      "ends_on": "2026-12-30",
+      "registration_deadline": "2026-12-20T23:59:00+03:00"
+    },
+    {
+      "id": 1,
+      "title": "Снежный Гик-батл",
+      "starts_on": "2026-12-01",
+      "ends_on": "2026-12-30",
+      "registration_deadline": "2026-12-30T23:59:00+03:00"
+    },
+    {
+      "id": 6,
+      "title": "Кодируй и побеждай",
+      "starts_on": "2026-12-08",
+      "ends_on": "2027-02-28",
+      "registration_deadline": "2027-01-14T23:59:00+03:00"
+    },
+    {
+      "id": 2,
+      "title": "Speed Demon II: Golden Gate Grand Prix",
+      "starts_on": "2027-01-29",
+      "ends_on": "2027-02-01",
+      "registration_deadline": "2027-01-28T23:59:00+03:00"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { isDemo } from '../demo/session'
 import type { components } from '../api/schema'
 
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
@@ -118,6 +119,7 @@ const NOT_STARTED = 'не запустил бота — не получит на
 /** Подзаголовок участника в составе: «не запустил бота…» или «@username» — только если он не
  *  повторяет имя («katya_dev @katya_dev»). */
 export function memberSubtitle(m: { display_name: string; username: string | null; has_started_bot: boolean }) {
+  if (isDemo) return undefined
   if (!m.has_started_bot) return NOT_STARTED
   if (!m.username) return undefined
   const same = m.display_name.replace(/^@/, '').toLocaleLowerCase('ru') === m.username.toLocaleLowerCase('ru')

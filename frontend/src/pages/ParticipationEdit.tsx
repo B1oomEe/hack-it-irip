@@ -1,3 +1,4 @@
+import { isDemo } from '../demo/session'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Fragment, useEffect, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
@@ -200,7 +201,7 @@ const STAGE = 'Этап'
 const MODE_OPTIONS = { place: 'Заняли место', stage: 'Дошли до этапа' } as const
 const NO_STAGES = 'У хака нет этапов'
 const FINISH_NOTE = {
-  place: 'Итог попадёт в Витрину, за 1–3 место бот поздравит команду в чате. Отменить завершение нельзя.',
+  place: isDemo ? 'Итог попадёт в Витрину. Отменить завершение нельзя.' : 'Итог попадёт в Витрину, за 1–3 место бот поздравит команду в чате. Отменить завершение нельзя.',
   stage: 'Итог попадёт в Витрину, ивенты следующих этапов отменятся. Отменить завершение нельзя.',
 } as const
 const FINISHED = 'Участие завершено'
@@ -449,7 +450,7 @@ export default function ParticipationEdit() {
       )}
       {sheet === 'finish' && <FinishSheet part={p} onClose={() => setSheet(null)} />}
 
-      <List title={POST_GROUP}>
+      {!isDemo && <List title={POST_GROUP}>
         <Row
           title={POST_TITLE}
           subtitle={p.team.has_chat ? undefined : NO_CHAT}
@@ -457,7 +458,7 @@ export default function ParticipationEdit() {
           // без чата пост публиковать некуда — сначала привязать
           onClick={() => setSheet(p.team.has_chat ? 'post' : 'chat')}
         />
-      </List>
+      </List>}
       {sheet === 'post' && <PostSheet partId={id} bannerUrl={p.hackathon.banner_url} onClose={() => setSheet(null)} />}
       {/* ссылку привязки знает только детальная команда; пока она грузится — шторка без кнопки */}
       {sheet === 'chat' && <ChatSheet team={team.data ?? p.team} onClose={() => setSheet(null)} />}

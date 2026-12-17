@@ -1,5 +1,6 @@
+import { isDemo } from '../demo/session'
 import { useState } from 'react'
-import { useLocation, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { components } from '../api/schema'
 import EventRow from '../components/EventItem'
 import EventSheet from '../components/EventSheet'
@@ -39,13 +40,30 @@ export default function Participation() {
   const me = useMe()
   const { data: p, isPending, error, refetch } = usePart(id)
   useRefetchOnReturn(['participation', id], ['me'])
-  const [caseId, setCaseId] = useState<number | null>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const [opened, setOpened] = useState<number | null>(null)
+  const caseId = isDemo ? Number(params.get('case')) : opened
+  function setCaseId(value: number | null) {
+    if (!isDemo) return setOpened(value)
+    const next = new URLSearchParams(params)
+    if (value !== null) {
+      next.set('case', String(value))
+      setParams(next, { state: { caseFromParticipation: true } })
+    } else if (location.state?.caseFromParticipation) {
+      // Шторку открыли отсюда. Возвращаемся к участию без его дубля в истории.
+      void navigate(-1)
+    } else {
+      // Прямая ссылка или «К кейсу»: предыдущей записи участия может не быть.
+      next.delete('case')
+      setParams(next, { replace: true })
+    }
+  }
   const meId = me.data?.user.id ?? -1
   const stageTitle = p?.stages.find((s) => s.id === p.outcome_stage_id)?.title
   // и пока грузится, и на 404/403 «Назад» есть: по истории, а с прямого захода — к командам
   useBackButton(p ? `/teams/${p.team.id}` : '/teams')
-  // «О хакатоне» — шторкой поверх участия: экран под ней остаётся
-  const location = useLocation()
   const now = useNow()
   // «Изменить дату» у капитана — шторка ивента прямо поверх участия
   const [editing, setEditing] = useState<TeamEvent | null>(null)

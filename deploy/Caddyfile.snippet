@@ -5,6 +5,15 @@ hackit.example.com {
 
 	# API мини-аппа и вебхук Telegram -> web на 127.0.0.1:8080
 	# (если Caddy в контейнере: см. deploy/README.md, раздел про адрес upstream)
+	# Не снимать префикс: /demo/api — отдельный mount, даже 404 должен быть JSON.
+	@demo_api path /demo/api /demo/api/*
+	handle @demo_api {
+		request_body {
+			max_size 256KB
+		}
+		reverse_proxy 127.0.0.1:8080
+	}
+
 	@backend path /api/* /tg/webhook/*
 	handle @backend {
 		reverse_proxy 127.0.0.1:8080

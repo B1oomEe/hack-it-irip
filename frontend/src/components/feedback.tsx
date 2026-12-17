@@ -1,3 +1,4 @@
+import { chooseAgain, isDemo } from '../demo/session'
 import { useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -362,6 +363,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }, [client])
 
+  // В демо истечение сессии обрабатывает DemoGate, а не экран авторизации Telegram.
+  if (isDemo && gate) {
+    return <GateScreen icon={<AlertBadge />} title="Вернуться в демо" text="Выберите учебный профиль заново."
+      action={<Button onClick={chooseAgain}>Выбрать профиль</Button>} />
+  }
   if (gate === 'whitelist') {
     return <GateScreen icon={<AlertBadge />} title={NO_ACCESS_TITLE} text={NO_ACCESS_TEXT} />
   }

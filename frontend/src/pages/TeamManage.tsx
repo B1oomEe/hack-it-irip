@@ -1,3 +1,4 @@
+import { isDemo } from '../demo/session'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -373,7 +374,7 @@ export default function TeamManage() {
           chevron
           onClick={() => setRenaming(true)}
         />
-        <Row title="Чат" trailing={t.has_chat ? 'привязан' : 'не привязан'} chevron onClick={() => setChatOpen(true)} />
+        {!isDemo && <Row title="Чат" trailing={t.has_chat ? 'привязан' : 'не привязан'} chevron onClick={() => setChatOpen(true)} />}
       </List>
       <List title="Состав">
         {members.map((m) => (
@@ -399,7 +400,7 @@ export default function TeamManage() {
             <Row
               key={i.id}
               title={i.user.display_name}
-              subtitle={i.user.has_started_bot ? WAITING_SUB : WAITING_NO_BOT}
+              subtitle={isDemo || i.user.has_started_bot ? WAITING_SUB : WAITING_NO_BOT}
               trailing={
                 <Button
                   variant="tertiary"

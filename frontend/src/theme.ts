@@ -1,12 +1,4 @@
-import {
-  backButton,
-  init,
-  isTMA,
-  miniApp,
-  mountMiniAppSync,
-  mountThemeParamsSync,
-  swipeBehavior,
-} from '@telegram-apps/sdk-react'
+import { sdk } from './lib/sdk'
 import { initViewport } from './lib/viewport'
 
 export type Scheme = 'light' | 'dark'
@@ -45,18 +37,19 @@ function initBrowserScheme(): void {
 }
 
 function initTelegramScheme(): void {
-  init()
-  mountThemeParamsSync()
-  mountMiniAppSync()
-  applyScheme(miniApp.isDark() ? 'dark' : 'light')
-  miniApp.isDark.sub((dark) => applyScheme(dark ? 'dark' : 'light'))
+  if (!sdk) return
+  sdk.init()
+  sdk.mountThemeParamsSync()
+  sdk.mountMiniAppSync()
+  applyScheme(sdk.miniApp.isDark() ? 'dark' : 'light')
+  sdk.miniApp.isDark.sub((dark) => applyScheme(dark ? 'dark' : 'light'))
 
   try {
-    if (swipeBehavior.mount.isAvailable()) {
-      swipeBehavior.mount()
-      swipeBehavior.disableVertical.ifAvailable()
+    if (sdk.swipeBehavior.mount.isAvailable()) {
+      sdk.swipeBehavior.mount()
+      sdk.swipeBehavior.disableVertical.ifAvailable()
     }
-    if (backButton.mount.isAvailable()) backButton.mount()
+    if (sdk.backButton.mount.isAvailable()) sdk.backButton.mount()
   } catch (e) {
     console.warn('swipeBehavior/backButton недоступны', e)
   }
@@ -66,7 +59,7 @@ function initTelegramScheme(): void {
 /** Выставляет data-scheme на <html>: из Telegram (miniApp.isDark) или из prefers-color-scheme. */
 export function initTheme(): void {
   try {
-    if (isTMA()) {
+    if (sdk?.isTMA()) {
       initTelegramScheme()
       return
     }

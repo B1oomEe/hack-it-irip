@@ -1,11 +1,12 @@
-import { retrieveLaunchParams, viewport } from '@telegram-apps/sdk-react'
+import { sdk } from './sdk'
 
 const PHONES = new Set(['ios', 'android', 'android_x'])
 
 /** Платформа клиента Telegram; без launch params — пустая строка (считаем десктопом). */
 function platform(): string {
+  if (!sdk) return ''
   try {
-    return retrieveLaunchParams().tgWebAppPlatform
+    return sdk.retrieveLaunchParams().tgWebAppPlatform
   } catch {
     return ''
   }
@@ -18,19 +19,20 @@ function platform(): string {
  * Вне Telegram — no-op.
  */
 export async function initViewport(): Promise<void> {
+  if (!sdk) return
   try {
-    if (!viewport.mount.isAvailable()) return
-    await viewport.mount()
-    viewport.bindCssVars.ifAvailable()
-    if (PHONES.has(platform()) && viewport.requestFullscreen.isAvailable()) {
-      if (!viewport.isFullscreen()) await viewport.requestFullscreen()
+    if (!sdk.viewport.mount.isAvailable()) return
+    await sdk.viewport.mount()
+    sdk.viewport.bindCssVars.ifAvailable()
+    if (PHONES.has(platform()) && sdk.viewport.requestFullscreen.isAvailable()) {
+      if (!sdk.viewport.isFullscreen()) await sdk.viewport.requestFullscreen()
       return
     }
-    viewport.expand.ifAvailable()
+    sdk.viewport.expand.ifAvailable()
   } catch (e) {
     console.warn('Полноэкранный режим недоступен', e)
     try {
-      viewport.expand.ifAvailable()
+      sdk.viewport.expand.ifAvailable()
     } catch {
       /* viewport не смонтирован */
     }

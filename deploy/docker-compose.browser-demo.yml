@@ -1,0 +1,37 @@
+# Дополнение к docker-compose.yml; отдельно не запускать. Только web видит сеть demo.
+services:
+  web:
+    environment:
+      DEMO_ENABLED: 'true'
+      DEMO_ORIGIN: ${DEMO_ORIGIN:?задайте HTTPS origin без пути}
+      DEMO_DATABASE_URL: postgresql+asyncpg://trainee:${DEMO_DB_PASSWORD:?задайте hex-пароль приложения}@demo-db:5432/hackit_demo
+    depends_on:
+      demo-db: {condition: service_healthy}
+    networks: [default, demo]
+
+  demo-db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hackit_demo
+      POSTGRES_PASSWORD: ${DEMO_DB_ADMIN_PASSWORD:?задайте отдельный пароль инициализации}
+      DEMO_DB_PASSWORD: ${DEMO_DB_PASSWORD:?задайте hex-пароль приложения}
+    networks: [demo]
+    volumes:
+      - demo-data:/var/lib/postgresql/data
+      - ./demo-init.sql:/docker-entrypoint-initdb.d/10-demo.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d hackit_demo']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    deploy:
+      resources:
+        limits: {cpus: '0.5', memory: 512M}
+
+volumes:
+  demo-data:
+
+networks:
+  demo:
+    internal: true

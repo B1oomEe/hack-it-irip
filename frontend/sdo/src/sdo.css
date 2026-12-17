@@ -149,6 +149,6 @@ pre { padding: 16px; background: #f3f5f8; white-space: pre-wrap; }
 @media (max-width: 640px) {
   .materials li { gap: 8px 12px; }
   .materials li div { min-width: 100%; }
-  .choices label { flex: 1; }
+  .choices label { flex: 1 1 200px; min-width: 0; }
   .choices select { width: 100%; }
 }

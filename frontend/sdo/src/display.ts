@@ -1,4 +1,4 @@
-import { FORMAT_LABEL, formatDay, isoToMskLocal } from '../lib/format'
+import { FORMAT_LABEL, formatDay, isoToMskLocal } from '../../src/lib/format'
 import type { Summary } from './api'
 
 function day(date: string) {

@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, expect, it, vi } from 'vitest'
-import { server } from '../test/setup'
+import { server } from '../../src/test/setup'
 import { App } from './App'
 import { Docs } from './ApiDocs'
 

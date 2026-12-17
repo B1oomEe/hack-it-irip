@@ -1,4 +1,4 @@
-import type { components } from '../api/schema'
+import type { components } from '../../src/api/schema'
 
 export type Page = components['schemas']['SdoPage']
 export type Summary = components['schemas']['SdoSummary']

@@ -1,5 +1,6 @@
-# Развёртывание hack-it на VPS
+# Развёртывание ХАК ИТ на VPS
 
+Для проверки конкурсных историй достаточно [открыть демо](https://irip.bloomee.ru/demo/). Команды ниже предназначены **для владельца собственного сервера**. Они запускают базовый вариант с Telegram, без учебных аккаунтов. Чтобы развернуть такой же стенд, как на Кубке, используйте **оба** файла Compose и порядок из [раздела «Развернуть свой стенд» в README](../README.md). [Устройство учебной базы](../docs/development/browser-demo.md).
 
 Рассчитано на общий VPS (2 vCPU / 4 ГБ), где уже работает Caddy (и другие сервисы). Свой Caddy мы **не** ставим: в compose — postgres, одноразовый `migrate`, `web`, `worker` и одноразовый `miniapp` (копирует статику на хост). Лимиты ресурсов заданы в `docker-compose.yml` (postgres 0.5 CPU / 512 МБ, web и worker по 1 CPU / 1 ГБ).
 
@@ -22,7 +23,10 @@ Telegram ──► Caddy (хост) ──► /api/*, /tg/webhook/*  ──► w
 ## 2. Код и `.env`
 
 ```bash
-sudo git clone <репозиторий> /opt/hack-it && cd /opt/hack-it   # затем chown на своего пользователя
+# На новом сервере, где /opt/hack-it ещё нет:
+sudo install -d -m 750 -o "$(id -un)" -g "$(id -gn)" /opt/hack-it
+git clone --branch release/irip-2026 https://github.com/B1oomEe/hack-it-irip.git /opt/hack-it
+cd /opt/hack-it
 cp .env.example .env
 chmod 600 .env
 sudo mkdir -p /srv/hack-it/certs /srv/hack-it/miniapp
@@ -46,11 +50,13 @@ sudo mkdir -p /srv/hack-it/certs /srv/hack-it/miniapp
 
 `DATABASE_URL`, `WEB_HOST` и `WEB_PORT` в `.env` для docker задавать не нужно: compose сам направляет приложение на контейнер `postgres` и слушает `0.0.0.0:8080` внутри контейнера (наружу порт публикуется только на `127.0.0.1:8080`).
 
-Про вебхук: URL вебхука (`PUBLIC_BASE_URL/tg/webhook/<хеш>`) `web` собирает и регистрирует в Telegram сам при каждом старте — настраивать его вручную не нужно. Секрет в путь не попадает: он передаётся только в заголовке `secret_token`.
+На конкурсном стенде задан `TELEGRAM_MODE=polling`: сервер сам получает обновления бота, активного вебхука нет. `OPEN_REGISTRATION=true` разрешает регистрацию через Telegram без приглашения. Доступ к чужим командам от этого не появляется.
+
+В режиме `TELEGRAM_MODE=webhook` (по умолчанию) URL вебхука (`PUBLIC_BASE_URL/tg/webhook/<хеш>`) `web` собирает и регистрирует в Telegram сам при каждом старте — настраивать его вручную не нужно. Секрет в путь не попадает: он передаётся только в заголовке `secret_token`.
 
 Контейнеры работают от root, и Chromium (Playwright) запускается **без песочницы браузера** (`--no-sandbox`): Playwright так делает по умолчанию, а под root песочница Chromium всё равно не запускается. Чужие страницы хакатонов (импорт по ссылке в `web`, ленты в `worker`) отрисовываются без этого слоя изоляции — остаётся только сам контейнер: порты наружу не публикуются (кроме `127.0.0.1:8080`), заданы лимиты CPU/памяти, отрисовка идёт по одной странице за раз, запросы к внутренним адресам браузер обрывает.
 
-**Риск** (принят): уязвимость Chromium на вредоносной странице даёт выполнение кода внутри контейнера `web`/`worker`, где есть `.env` (токен бота, ключи ИИ) и доступ к БД. Импорт по ссылке доступен только людям из вайтлиста; ленты — заранее известные сайты. Если риск неприемлем — запускайте контейнер от непривилегированного пользователя с включённой песочницей (`chromium_sandbox=True` и seccomp-профиль Chromium) или выносите отрисовку в отдельный контейнер без секретов.
+**Риск** (принят): уязвимость Chromium на вредоносной странице даёт выполнение кода внутри контейнера `web`/`worker`, где есть `.env` (токен бота, ключи ИИ) и доступ к БД. При открытой регистрации не полагайтесь на список приглашённых как на защиту. Источники лент заданы в приложении. Если риск неприемлем — запускайте контейнер от непривилегированного пользователя с включённой песочницей (`chromium_sandbox=True` и seccomp-профиль Chromium) или выносите отрисовку в отдельный контейнер без секретов.
 
 ## 3. Сборка и запуск
 
@@ -73,7 +79,7 @@ ls /srv/hack-it/miniapp   # index.html, assets/
 
 ## 4. Caddy
 
-Блок лежит в `deploy/Caddyfile.snippet`: `/api/*` и `/tg/webhook/*` -> `127.0.0.1:8080`, остальное — статика с `try_files {path} /index.html`. Замените поддомен и добавьте блок в существующий Caddyfile. Сначала выясните, как запущен Caddy:
+Блок лежит в `deploy/Caddyfile.snippet`: `/api/*`, `/demo/api/*` и `/tg/webhook/*` → `127.0.0.1:8080`. Для `/sdo/*` Caddy отдаёт отдельную страницу; остальные маршруты интерфейса обрабатывает `index.html`. Замените поддомен и добавьте блок в существующий Caddyfile. Сначала выясните, как запущен Caddy:
 
 ```bash
 systemctl status caddy        # systemd-служба?
@@ -102,10 +108,11 @@ sudo systemctl reload caddy
 curl -s -o /dev/null -w '%{http_code}\n' 127.0.0.1:8080/api/me           # 401
 curl -s -o /dev/null -w '%{http_code}\n' https://hackit.example.com/api/me  # 401
 curl -s -o /dev/null -w '%{http_code}\n' https://hackit.example.com/        # 200 (index.html)
-curl -s "https://api.telegram.org/bot<BOT_TOKEN>/getWebhookInfo"
 ```
 
-В `getWebhookInfo` должны быть `url` = `https://hackit.example.com/tg/webhook/...`, `pending_update_count` близко к 0 и нет `last_error_message`. Затем напишите боту `/start` (первый запуск суперадмином нужен ещё и для лент: пока он не запускал бота, `worker` пропускает проход лент). Суперадмин — тот, чей Telegram ID в `SUPERADMIN_TG_ID`, он неявно в вайтлисте; остальных добавляйте через Mini App (раздел «Админка»: по `@username` или ссылкой-приглашением).
+Проверьте `getWebhookInfo` средствами Telegram Bot API, не выводя токен в лог или в историю терминала. В режиме `webhook` поле `url` должно вести на `https://hackit.example.com/tg/webhook/...`, а в режиме `polling` оно пустое. Проверьте, что нет новых ошибок и обновления не накапливаются.
+
+Отправьте `/start` с учётной записи администратора: без этого `worker` пропускает импорт из лент. При закрытой регистрации приглашайте участников через «Админку» в Mini App.
 
 **Свободная регистрация.** По умолчанию `OPEN_REGISTRATION=false`. С `OPEN_REGISTRATION=true`
 новый пользователь может войти через `/start` или открыть Mini App в Telegram без приглашения.
@@ -114,6 +121,36 @@ curl -s "https://api.telegram.org/bot<BOT_TOKEN>/getWebhookInfo"
 в команду нужно принять приглашение капитана. Блокировки и проверка прав действуют в обоих режимах.
 После смены флага пересоздайте `web` через Compose; возврат к `false` закрывает только новые
 регистрации и не удаляет уже созданные профили.
+
+### Как опубликовать версию своего стенда
+
+`/version.txt` относится к выпуску, а не к сборке Vite. Включите этот блок в Caddy **до** общего обработчика статики и перезагрузите проверенную конфигурацию:
+
+```caddyfile
+handle /version.txt {
+    root * /srv/hack-it/verification
+    header Cache-Control no-store
+    file_server
+}
+```
+
+Собирайте из чистой копии конкретного коммита. На конкурсном VPS при сборке в метку образа `org.opencontainers.image.revision` записан полный SHA. После проверки контейнеров, исходников и статики файл с этой же версией публикуется отдельно от `miniapp`. Для собственного стенда укажите метку при сборке и выполните проверку после запуска:
+
+```bash
+# Сначала, вместо обычного шага build, из чистой копии:
+test -z "$(git status --porcelain)" && git rev-parse --verify HEAD > /dev/null || exit 1
+rev=$(git rev-parse HEAD)
+docker build --label "org.opencontainers.image.revision=$rev" -f deploy/Dockerfile -t hackit:latest .
+# После запуска web и worker без повторной сборки и публикации статики:
+for service in web worker; do
+  actual=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "hackit-$service-1") || exit 1
+  test "$actual" = "$rev" || exit 1
+done
+sudo install -d -m 755 /srv/hack-it/verification
+printf '%s\n' "$rev" | sudo tee /srv/hack-it/verification/version.txt >/dev/null
+```
+
+По HTTPS должна возвращаться строка ровно из 40 символов полного SHA. Страница приложения с HTTP 200 не подтверждает совпадение. Для локального запуска этот файл не нужен.
 
 ## 6. Обновление
 

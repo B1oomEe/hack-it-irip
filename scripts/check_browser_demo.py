@@ -144,6 +144,28 @@ def direct(page: Page, method: str, path: str, status: int, body=None):
     return r.json()
 
 
+def switch_with_pending_note(page):
+    # Удаление с «Вернуть» обычно ждёт 5 с. При смене профиля оно должно уйти
+    # через keepalive от капитана: участник удалить чужую заметку не может.
+    button(page, "Назад").click()
+    # С прямой ссылки «К кейсу» остаёмся на участии, а не уходим к предыдущему сайту.
+    expect(page).to_have_url(re.compile(r"/demo/p/\d+$"))
+    button(page, "Добавить заметку").click()
+    part = page.url
+    text = "Проверить маршрут до субботы"
+    page.get_by_role("textbox").fill(text)
+    button(page, "Сохранить").click()
+    show(page, text)
+    button(page, f"Ещё: {text}").click()
+    page.get_by_text("Удалить", exact=True).last.click()
+    show(page, "Заметка удалена")
+    page.get_by_role("button", name=re.compile("Сменить профиль")).click()
+    choose(page, MEMBER)
+    page.goto(part)
+    expect(button(page, "Добавить заметку")).to_be_visible()
+    expect(page.get_by_text(text, exact=True)).to_have_count(0)
+
+
 def run(browser, url, directory, mobile):
     home = url + "/demo/"
     problems = []
@@ -283,6 +305,11 @@ def run(browser, url, directory, mobile):
     button(k, "Назад").click()
     k.get_by_role("button", name=re.compile("Умная остановка")).click()
     show(k, EMPTY)
+    button(k, "Назад").click()
+    expect(k).to_have_url(re.compile(r"/demo/p/\d+$"))
+    # Закрытие обоих кейсов, включая первый после F5, не дублирует участие в истории.
+    k.go_back()
+    expect(k).to_have_url(re.compile(r"/demo/teams/\d+$"))
     print("Проверка вкладок капитана", flush=True)
     check_pages(k, home, True)
     print("Проверка вкладок участника", flush=True)
@@ -309,6 +336,7 @@ def run(browser, url, directory, mobile):
     link(k, "К кейсу").click()
     show(k, EMPTY)
     snap(k, "10-reset")
+    switch_with_pending_note(k)
     other.reload()
     show(other, "Другая среда")
     button(other, "Назад").click()
@@ -346,6 +374,11 @@ def recovery(browser, origin):
     button(page, "Выбрать профиль").click()
     choose(page, CAPTAIN)
     show(page, HACK)
+    # Здесь сессия пропадает уже после монтирования защищённых экранов, без F5.
+    c.clear_cookies()
+    link(page, "Команды").click()
+    show(page, "Выбрать профиль")
+    assert not BAD.search(page.locator("body").inner_text())
     assert not any(path.startswith("/api") for path in calls)
     c.close()
     print("OK: глубокая ссылка, потеря сети и сессии, вход заново", flush=True)
